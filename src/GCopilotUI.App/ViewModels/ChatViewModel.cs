@@ -1094,7 +1094,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
             {
                 assistantMsg.IsStreaming = false;
                 assistantMsg.IsError = true;
-                assistantMsg.Content = "Copilot CLI ACP engine is not ready. Please install Copilot CLI and sign in first.";
+                assistantMsg.AppendAssistantText("Copilot CLI ACP engine is not ready. Please install Copilot CLI and sign in first.");
                 shouldPersist = _currentSession.Messages.Count > 0;
                 return;
             }
@@ -1125,11 +1125,11 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 
             if (result.WasCancelled && string.IsNullOrWhiteSpace(assistantMsg.Content))
             {
-                assistantMsg.Content = "_Generation cancelled._";
+                assistantMsg.AppendAssistantText("_Generation cancelled._");
             }
             else if (string.IsNullOrWhiteSpace(assistantMsg.Content))
             {
-                assistantMsg.Content = "_Completed without text output._";
+                assistantMsg.AppendAssistantText("_Completed without text output._");
             }
             else if (text.StartsWith("/usage", StringComparison.OrdinalIgnoreCase))
             {
@@ -1141,7 +1141,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         {
             if (string.IsNullOrWhiteSpace(assistantMsg.Content))
             {
-                assistantMsg.Content = "_Generation stopped by user._";
+                assistantMsg.AppendAssistantText("_Generation stopped by user._");
             }
         }
         catch (Exception ex)
@@ -1150,11 +1150,11 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
             assistantMsg.IsError = true;
             if (string.IsNullOrWhiteSpace(assistantMsg.Content))
             {
-                assistantMsg.Content = $"Error: {ex.Message}";
+                assistantMsg.AppendAssistantText($"Error: {ex.Message}");
             }
             else
             {
-                assistantMsg.Content += $"\n\nError: {ex.Message}";
+                assistantMsg.AppendAssistantText($"\n\nError: {ex.Message}");
             }
         }
         finally
@@ -1257,7 +1257,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
             switch (update.Kind)
             {
                 case AcpSessionUpdateKind.AgentMessageChunk:
-                    target.Content += update.TextDelta;
+                    target.AppendAssistantText(update.TextDelta);
                     ScrollToBottomRequested?.Invoke();
                     break;
 
@@ -1269,41 +1269,12 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
                 case AcpSessionUpdateKind.ToolCallUpdate:
                     if (update.ToolCall is not null)
                     {
-                        UpsertToolEvent(target, update.ToolCall);
+                        target.UpsertToolEvent(update.ToolCall);
                         ScrollToBottomRequested?.Invoke();
                     }
                     break;
             }
         });
-    }
-
-    private static void UpsertToolEvent(ChatMessageViewModel message, AcpToolCallInfo info)
-    {
-        var existing = !string.IsNullOrWhiteSpace(info.ToolCallId)
-            ? message.ToolEvents.FirstOrDefault(t => string.Equals(t.ToolCallId, info.ToolCallId, StringComparison.Ordinal))
-            : null;
-
-        if (existing is null)
-        {
-            var created = new ChatToolEventViewModel
-            {
-                ToolCallId = info.ToolCallId,
-                Title = string.IsNullOrWhiteSpace(info.Title) ? "Tool Call" : info.Title,
-                Kind = info.Kind,
-                Status = info.Status,
-                InputSummary = info.InputSummary,
-                OutputSummary = info.OutputSummary
-            };
-            message.AddToolEvent(created);
-        }
-        else
-        {
-            if (!string.IsNullOrWhiteSpace(info.Title)) existing.Title = info.Title;
-            if (!string.IsNullOrWhiteSpace(info.Kind)) existing.Kind = info.Kind;
-            if (!string.IsNullOrWhiteSpace(info.Status)) existing.Status = info.Status;
-            if (!string.IsNullOrWhiteSpace(info.InputSummary)) existing.InputSummary = info.InputSummary;
-            if (!string.IsNullOrWhiteSpace(info.OutputSummary)) existing.OutputSummary = info.OutputSummary;
-        }
     }
 
     private async Task<AcpPermissionDecision> HandlePermissionRequestAsync(

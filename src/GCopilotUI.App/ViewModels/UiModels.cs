@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GCopilotUI.Core.Models;
 using GCopilotUI.Core.Models.Acp;
+using GCopilotUI.Core.Services;
 
 namespace GCopilotUI.App.ViewModels;
 
@@ -145,10 +146,21 @@ public sealed partial class ChatToolEventViewModel : ObservableObject
     [ObservableProperty] private string _outputSummary = string.Empty;
     [ObservableProperty] private bool _isExpanded;
 
-    public bool HasDetails => !string.IsNullOrWhiteSpace(InputSummary) || !string.IsNullOrWhiteSpace(OutputSummary);
+    public bool HasInputSummary => !string.IsNullOrWhiteSpace(InputSummary);
+    public bool HasOutputSummary => !string.IsNullOrWhiteSpace(OutputSummary);
+    public bool HasDetails => HasInputSummary || HasOutputSummary;
 
-    partial void OnInputSummaryChanged(string value) => OnPropertyChanged(nameof(HasDetails));
-    partial void OnOutputSummaryChanged(string value) => OnPropertyChanged(nameof(HasDetails));
+    partial void OnInputSummaryChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasInputSummary));
+        OnPropertyChanged(nameof(HasDetails));
+    }
+
+    partial void OnOutputSummaryChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasOutputSummary));
+        OnPropertyChanged(nameof(HasDetails));
+    }
 
     [RelayCommand]
     private void ToggleExpanded() => IsExpanded = !IsExpanded;
@@ -169,9 +181,22 @@ public sealed partial class ChatToolEventViewModel : ObservableObject
         Title = model.Title,
         Kind = model.Kind,
         Status = model.Status,
-        InputSummary = model.InputSummary,
-        OutputSummary = model.OutputSummary
+        InputSummary = ToolDetailsFormatter.FormatRawFallback(model.InputSummary, isOutput: false, 1600),
+        OutputSummary = ToolDetailsFormatter.FormatRawFallback(model.OutputSummary, isOutput: true, 2800)
     };
+}
+
+// Item segmen kronologis (narasi teks atau kartu tool) pada tampilan pesan COPILOT
+public sealed partial class ChatTimelineBlockViewModel : ObservableObject
+{
+    public ChatTimelineBlockKind Kind { get; init; }
+    public bool IsText => Kind == ChatTimelineBlockKind.Text;
+    public bool IsToolCall => Kind == ChatTimelineBlockKind.ToolCall;
+
+    [ObservableProperty] private string _text = string.Empty;
+    [ObservableProperty] private bool _isStreaming;
+
+    public ChatToolEventViewModel? ToolEvent { get; init; }
 }
 
 // Wrapper observable untuk satu gelembung pesan di ChatView (mendukung streaming real-time)
@@ -189,6 +214,7 @@ public sealed partial class ChatMessageViewModel : ObservableObject
 
     public ObservableCollection<string> AttachedFiles { get; } = [];
     public ObservableCollection<ChatToolEventViewModel> ToolEvents { get; } = [];
+    public ObservableCollection<ChatTimelineBlockViewModel> TimelineBlocks { get; } = [];
 
     public string FormattedTime => Timestamp.ToLocalTime().ToString("HH:mm:ss");
     public bool IsUser => Role == ChatRole.User;
@@ -196,8 +222,20 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     public bool HasThinking => !string.IsNullOrWhiteSpace(Thinking);
     public bool HasAttachedFiles => AttachedFiles.Count > 0;
     public bool HasToolEvents => ToolEvents.Count > 0;
+    public bool HasTimelineBlocks => TimelineBlocks.Count > 0;
 
     partial void OnThinkingChanged(string value) => OnPropertyChanged(nameof(HasThinking));
+
+    partial void OnIsStreamingChanged(bool value)
+    {
+        if (!value)
+        {
+            foreach (var block in TimelineBlocks)
+            {
+                block.IsStreaming = false;
+            }
+        }
+    }
 
     [RelayCommand]
     private void ToggleThinking() => IsThinkingExpanded = !IsThinkingExpanded;
@@ -206,6 +244,88 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     {
         ToolEvents.Add(toolEvent);
         OnPropertyChanged(nameof(HasToolEvents));
+    }
+
+    public void AppendAssistantText(string? delta)
+    {
+        if (string.IsNullOrEmpty(delta))
+        {
+            return;
+        }
+
+        if (TimelineBlocks.Count > 0 &&
+            TimelineBlocks[^1].IsToolCall &&
+            Content.Length > 0 &&
+            !Content.EndsWith("\n\n", StringComparison.Ordinal))
+        {
+            Content += "\n\n" + delta;
+        }
+        else
+        {
+            Content += delta;
+        }
+
+        if (TimelineBlocks.Count > 0 && TimelineBlocks[^1].IsText)
+        {
+            TimelineBlocks[^1].Text += delta;
+        }
+        else
+        {
+            var normalizedStart = delta.TrimStart('\r', '\n');
+            if (!string.IsNullOrEmpty(normalizedStart))
+            {
+                TimelineBlocks.Add(new ChatTimelineBlockViewModel
+                {
+                    Kind = ChatTimelineBlockKind.Text,
+                    Text = normalizedStart,
+                    IsStreaming = IsStreaming
+                });
+                OnPropertyChanged(nameof(HasTimelineBlocks));
+            }
+        }
+    }
+
+    public void UpsertToolEvent(AcpToolCallInfo info)
+    {
+        var existing = !string.IsNullOrWhiteSpace(info.ToolCallId)
+            ? ToolEvents.FirstOrDefault(t => string.Equals(t.ToolCallId, info.ToolCallId, StringComparison.Ordinal))
+            : null;
+
+        if (existing is null)
+        {
+            foreach (var block in TimelineBlocks)
+            {
+                if (block.IsText && block.IsStreaming)
+                {
+                    block.IsStreaming = false;
+                }
+            }
+
+            var created = new ChatToolEventViewModel
+            {
+                ToolCallId = info.ToolCallId,
+                Title = string.IsNullOrWhiteSpace(info.Title) ? "Tool Call" : info.Title,
+                Kind = info.Kind,
+                Status = info.Status,
+                InputSummary = info.InputSummary,
+                OutputSummary = info.OutputSummary
+            };
+            AddToolEvent(created);
+            TimelineBlocks.Add(new ChatTimelineBlockViewModel
+            {
+                Kind = ChatTimelineBlockKind.ToolCall,
+                ToolEvent = created
+            });
+            OnPropertyChanged(nameof(HasTimelineBlocks));
+        }
+        else
+        {
+            if (!string.IsNullOrWhiteSpace(info.Title)) existing.Title = info.Title;
+            if (!string.IsNullOrWhiteSpace(info.Kind)) existing.Kind = info.Kind;
+            if (!string.IsNullOrWhiteSpace(info.Status)) existing.Status = info.Status;
+            if (!string.IsNullOrWhiteSpace(info.InputSummary)) existing.InputSummary = info.InputSummary;
+            if (!string.IsNullOrWhiteSpace(info.OutputSummary)) existing.OutputSummary = info.OutputSummary;
+        }
     }
 
     public ChatMessageItem ToModel() => new()
@@ -217,6 +337,12 @@ public sealed partial class ChatMessageViewModel : ObservableObject
         Timestamp = Timestamp,
         AttachedFiles = AttachedFiles.ToList(),
         ToolEvents = ToolEvents.Select(static t => t.ToModel()).ToList(),
+        TimelineBlocks = TimelineBlocks.Select(static b => new ChatTimelineBlock
+        {
+            Kind = b.Kind,
+            Text = b.Text,
+            ToolEvent = b.ToolEvent?.ToModel()
+        }).ToList(),
         IsError = IsError
     };
 
@@ -237,9 +363,51 @@ public sealed partial class ChatMessageViewModel : ObservableObject
             vm.AttachedFiles.Add(file);
         }
 
-        foreach (var tool in model.ToolEvents)
+        if (model.TimelineBlocks.Count > 0)
         {
-            vm.ToolEvents.Add(ChatToolEventViewModel.FromModel(tool));
+            foreach (var block in model.TimelineBlocks)
+            {
+                if (block.Kind == ChatTimelineBlockKind.ToolCall && block.ToolEvent is not null)
+                {
+                    var toolVm = ChatToolEventViewModel.FromModel(block.ToolEvent);
+                    vm.ToolEvents.Add(toolVm);
+                    vm.TimelineBlocks.Add(new ChatTimelineBlockViewModel
+                    {
+                        Kind = ChatTimelineBlockKind.ToolCall,
+                        ToolEvent = toolVm
+                    });
+                }
+                else if (!string.IsNullOrWhiteSpace(block.Text))
+                {
+                    vm.TimelineBlocks.Add(new ChatTimelineBlockViewModel
+                    {
+                        Kind = ChatTimelineBlockKind.Text,
+                        Text = block.Text
+                    });
+                }
+            }
+        }
+        else
+        {
+            foreach (var tool in model.ToolEvents)
+            {
+                var toolVm = ChatToolEventViewModel.FromModel(tool);
+                vm.ToolEvents.Add(toolVm);
+                vm.TimelineBlocks.Add(new ChatTimelineBlockViewModel
+                {
+                    Kind = ChatTimelineBlockKind.ToolCall,
+                    ToolEvent = toolVm
+                });
+            }
+
+            if (!string.IsNullOrWhiteSpace(model.Content))
+            {
+                vm.TimelineBlocks.Add(new ChatTimelineBlockViewModel
+                {
+                    Kind = ChatTimelineBlockKind.Text,
+                    Text = model.Content
+                });
+            }
         }
 
         return vm;

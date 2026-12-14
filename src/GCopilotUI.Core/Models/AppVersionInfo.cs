@@ -21,6 +21,6 @@ public static class AppVersionInfo
         }
 
         var ver = assembly.GetName().Version;
-        return ver is not null ? $"{ver.Major}.{ver.Minor}.{Math.Max(0, ver.Build)}" : "1.0.0";
+        return ver is not null ? $"{ver.Major}.{ver.Minor}.{Math.Max(0, ver.Build)}" : "1.0.1";
     }
 }

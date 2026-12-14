@@ -461,36 +461,78 @@
                       </StackPanel>
                     </Border>
 
-                    <ItemsControl ItemsSource="{Binding ToolEvents}" IsVisible="{Binding HasToolEvents}">
+                    <!-- Konten Pesan User (Non-Assistant) -->
+                    <ctrl:MarkdownBlockViewer IsVisible="{Binding !IsAssistant}"
+                                            MarkdownText="{Binding Content}"
+                                            IsStreaming="False" />
+
+                    <!-- Timeline Kronologis COPILOT (Teks bertahap <-> Tool Call) -->
+                    <ItemsControl ItemsSource="{Binding TimelineBlocks}" IsVisible="{Binding IsAssistant}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                          <Border Classes="gh-subcard" Margin="0,0,0,6" Padding="9,7">
-                            <StackPanel Spacing="5">
-                              <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                                <ctrl:SvgIcon IconName="wrench" Width="12" Height="12" Margin="0,0,7,0"
-                                              Foreground="{Binding Status, Converter={x:Static conv:StatusConverters.ToolStatusBrush}}" />
-                                <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="11.5" FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="2" Text="{Binding Status}" FontSize="10.5" Margin="8,0"
-                                           Foreground="{Binding Status, Converter={x:Static conv:StatusConverters.ToolStatusBrush}}" />
-                                <Button Grid.Column="3" Classes="btn" Height="22" Padding="6,0" FontSize="10" Content="Details"
-                                        IsVisible="{Binding HasDetails}" Command="{Binding ToggleExpandedCommand}" />
-                              </Grid>
-                              <StackPanel IsVisible="{Binding IsExpanded}" Spacing="4" Margin="0,4,0,0">
-                                <SelectableTextBlock Text="{Binding InputSummary}"
-                                                     IsVisible="{Binding InputSummary, Converter={x:Static conv:StatusConverters.NonEmptyStringToBool}}"
-                                                     FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
-                                <SelectableTextBlock Text="{Binding OutputSummary}"
-                                                     IsVisible="{Binding OutputSummary, Converter={x:Static conv:StatusConverters.NonEmptyStringToBool}}"
-                                                     FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource AccentGreenBrush}" />
+                          <StackPanel>
+                            <ctrl:MarkdownBlockViewer IsVisible="{Binding IsText}"
+                                                    MarkdownText="{Binding Text}"
+                                                    IsStreaming="{Binding IsStreaming}"
+                                                    Margin="0,2,0,6" />
+
+                            <Border Classes="gh-subcard"
+                                    IsVisible="{Binding IsToolCall}"
+                                    Margin="0,2,0,6"
+                                    Padding="9,7">
+                              <StackPanel DataContext="{Binding ToolEvent}" Spacing="6">
+                                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                  <ctrl:SvgIcon IconName="wrench" Width="12" Height="12" Margin="0,0,7,0"
+                                                Foreground="{Binding Status, Converter={x:Static conv:StatusConverters.ToolStatusBrush}}" />
+                                  <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="11.5" FontWeight="SemiBold"
+                                             Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                  <TextBlock Grid.Column="2" Text="{Binding Status}" FontSize="10.5" Margin="8,0"
+                                             Foreground="{Binding Status, Converter={x:Static conv:StatusConverters.ToolStatusBrush}}" />
+                                  <Button Grid.Column="3" Classes="btn" Height="22" Padding="6,0" FontSize="10" Content="Details"
+                                          IsVisible="{Binding HasDetails}" Command="{Binding ToggleExpandedCommand}" />
+                                </Grid>
+
+                                <StackPanel IsVisible="{Binding IsExpanded}" Spacing="8" Margin="0,4,0,0">
+                                  <StackPanel Spacing="4" IsVisible="{Binding HasInputSummary}">
+                                    <TextBlock Text="INPUT" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" />
+                                    <Border Background="{StaticResource BgDarkerBrush}"
+                                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="5"
+                                            Padding="8,6">
+                                      <ScrollViewer MaxHeight="180">
+                                        <SelectableTextBlock Text="{Binding InputSummary}"
+                                                             FontSize="11"
+                                                             LineHeight="17"
+                                                             TextWrapping="Wrap"
+                                                             Foreground="{StaticResource TextSecondaryBrush}" />
+                                      </ScrollViewer>
+                                    </Border>
+                                  </StackPanel>
+
+                                  <StackPanel Spacing="4" IsVisible="{Binding HasOutputSummary}">
+                                    <TextBlock Text="OUTPUT" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" />
+                                    <Border Background="{StaticResource BgDarkerBrush}"
+                                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="5"
+                                            Padding="8,6">
+                                      <ScrollViewer MaxHeight="260">
+                                        <SelectableTextBlock Text="{Binding OutputSummary}"
+                                                             FontSize="11"
+                                                             LineHeight="17"
+                                                             TextWrapping="Wrap"
+                                                             Foreground="{StaticResource TextPrimaryBrush}" />
+                                      </ScrollViewer>
+                                    </Border>
+                                  </StackPanel>
+                                </StackPanel>
                               </StackPanel>
-                            </StackPanel>
-                          </Border>
+                            </Border>
+                          </StackPanel>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
-
-                    <ctrl:MarkdownBlockViewer MarkdownText="{Binding Content}" IsStreaming="{Binding IsStreaming}" />
                   </StackPanel>
                 </Border>
               </DataTemplate>

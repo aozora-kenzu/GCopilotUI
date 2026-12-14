@@ -19,6 +19,21 @@ public sealed class ChatToolEvent
     public string OutputSummary { get; set; } = string.Empty;
 }
 
+// Jenis segmen kronologis di dalam satu gelembung respons Copilot
+public enum ChatTimelineBlockKind
+{
+    Text = 0,
+    ToolCall = 1
+}
+
+// Satu segmen kronologis (teks narasi bertahap atau aktivitas tool) dalam respons Copilot
+public sealed class ChatTimelineBlock
+{
+    public ChatTimelineBlockKind Kind { get; set; } = ChatTimelineBlockKind.Text;
+    public string Text { get; set; } = string.Empty;
+    public ChatToolEvent? ToolEvent { get; set; }
+}
+
 // Satu pesan dalam sesi percakapan Copilot
 public sealed class ChatMessageItem
 {
@@ -29,5 +44,6 @@ public sealed class ChatMessageItem
     public DateTimeOffset Timestamp { get; set; } = DateTimeOffset.UtcNow;
     public List<string> AttachedFiles { get; set; } = [];
     public List<ChatToolEvent> ToolEvents { get; set; } = [];
+    public List<ChatTimelineBlock> TimelineBlocks { get; set; } = [];
     public bool IsError { get; set; }
 }

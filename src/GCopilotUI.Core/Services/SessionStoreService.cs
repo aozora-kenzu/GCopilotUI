@@ -120,14 +120,12 @@ public sealed class SessionStoreService
                     Thinking = SecretMasker.Mask(m.Thinking),
                     Timestamp = m.Timestamp,
                     AttachedFiles = [.. m.AttachedFiles],
-                    ToolEvents = m.ToolEvents.Select(static t => new ChatToolEvent
+                    ToolEvents = m.ToolEvents.Select(SanitizeToolEvent).ToList(),
+                    TimelineBlocks = m.TimelineBlocks.Select(static b => new ChatTimelineBlock
                     {
-                        ToolCallId = t.ToolCallId,
-                        Title = SecretMasker.Mask(t.Title),
-                        Kind = t.Kind,
-                        Status = t.Status,
-                        InputSummary = SecretMasker.Mask(t.InputSummary),
-                        OutputSummary = SecretMasker.Mask(t.OutputSummary)
+                        Kind = b.Kind,
+                        Text = SecretMasker.Mask(b.Text),
+                        ToolEvent = b.ToolEvent is null ? null : SanitizeToolEvent(b.ToolEvent)
                     }).ToList(),
                     IsError = m.IsError
                 }).ToList()
@@ -137,6 +135,16 @@ public sealed class SessionStoreService
             PortableStorageService.WriteTextAtomic(GetSessionFilePath(session.Id), json);
         }
     }
+
+    private static ChatToolEvent SanitizeToolEvent(ChatToolEvent t) => new()
+    {
+        ToolCallId = t.ToolCallId,
+        Title = SecretMasker.Mask(t.Title),
+        Kind = t.Kind,
+        Status = t.Status,
+        InputSummary = SecretMasker.Mask(t.InputSummary),
+        OutputSummary = SecretMasker.Mask(t.OutputSummary)
+    };
 
     public void DeleteSession(string sessionId)
     {

@@ -330,20 +330,20 @@ public static class AcpProtocolParser
 
         if (el.TryGetProperty("rawInput", out var rawIn))
         {
-            info.InputSummary = SummarizeElement(rawIn, 600);
+            info.InputSummary = ToolDetailsFormatter.FormatInputElement(rawIn, 1600);
         }
         else if (el.TryGetProperty("input", out var inputEl))
         {
-            info.InputSummary = SummarizeElement(inputEl, 600);
+            info.InputSummary = ToolDetailsFormatter.FormatInputElement(inputEl, 1600);
         }
 
         if (el.TryGetProperty("rawOutput", out var rawOut))
         {
-            info.OutputSummary = SummarizeElement(rawOut, 1200);
+            info.OutputSummary = ToolDetailsFormatter.FormatOutputElement(rawOut, 2800);
         }
         else if (el.TryGetProperty("content", out var contentEl))
         {
-            info.OutputSummary = ExtractTextFromContentElement(contentEl);
+            info.OutputSummary = ToolDetailsFormatter.FormatRawFallback(ExtractTextFromContentElement(contentEl), isOutput: true, 2800);
         }
 
         if (el.TryGetProperty("locations", out var locsEl) && locsEl.ValueKind == JsonValueKind.Array)
