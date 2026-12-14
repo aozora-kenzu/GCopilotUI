@@ -1,0 +1,128 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:GCopilotUI.App.Controls"
+             x:Class="GCopilotUI.App.Views.McpToolsView">
+
+  <ScrollViewer Padding="18">
+    <Grid ColumnDefinitions="*,390" ColumnSpacing="14">
+
+      <!-- Daftar MCP Servers -->
+      <StackPanel Grid.Column="0" Spacing="14">
+        <Border Classes="gh-card">
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="3">
+              <TextBlock Text="Configured MCP Servers" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+              <TextBlock Text="{Binding McpConfigFilePath}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+
+            <Border Classes="gh-subcard" IsVisible="{Binding !HasServers}" Padding="14">
+              <TextBlock Text="No MCP servers configured yet. Add a local stdio or remote HTTP/SSE server using the form on the right."
+                         FontSize="11.5"
+                         TextWrapping="Wrap"
+                         Foreground="{StaticResource TextMutedBrush}" />
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Servers}" IsVisible="{Binding HasServers}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Classes="gh-subcard" Margin="0,0,0,8" Padding="11,9">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                      <ctrl:SvgIcon IconName="plug" Width="15" Height="15" Margin="0,0,10,0" Foreground="{StaticResource AccentPurpleBrush}" />
+                      <StackPanel Grid.Column="1" Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                          <Border Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderMainBrush}" BorderThickness="1" CornerRadius="3" Padding="5,1">
+                            <TextBlock Text="{Binding TypeBadge}" FontSize="10" Foreground="{StaticResource AccentBlueBrush}" />
+                          </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding EndpointSummary}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <CheckBox Grid.Column="2" IsChecked="{Binding Enabled, Mode=TwoWay}" Margin="8,0"
+                                Command="{Binding $parent[UserControl].DataContext.PersistServerToggleCommand}" />
+                      <Button Grid.Column="3" Classes="btn" Height="26" Padding="8,0" Margin="0,0,6,0" Content="Edit"
+                              Command="{Binding $parent[UserControl].DataContext.EditServerCommand}"
+                              CommandParameter="{Binding}" />
+                      <Button Grid.Column="4" Classes="btn btn-danger" Height="26" Width="28" Padding="0"
+                              Command="{Binding $parent[UserControl].DataContext.RemoveServerCommand}"
+                              CommandParameter="{Binding}">
+                        <ctrl:SvgIcon IconName="trash" Width="12" Height="12" Foreground="{StaticResource AccentRedBrush}" />
+                      </Button>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <!-- Filter Tool & Sandbox tingkat ACP Server -->
+        <Border Classes="gh-card">
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="3">
+              <TextBlock Text="ACP Server Tool Filters &amp; Sandbox" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+              <TextBlock Text="Applied as startup flags when spawning copilot --acp (--available-tools, --excluded-tools, --sandbox)."
+                         FontSize="11.5" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="Available Tools Allowlist (comma-separated, optional)" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+              <TextBox Text="{Binding AvailableTools, Mode=TwoWay}" PlaceholderText="e.g. view,edit,bash (leave empty for all)" />
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="Excluded Tools Denylist (comma-separated, optional)" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+              <TextBox Text="{Binding ExcludedTools, Mode=TwoWay}" PlaceholderText="e.g. web_fetch,powershell" />
+            </StackPanel>
+
+            <CheckBox IsChecked="{Binding EnableSandbox, Mode=TwoWay}"
+                      Content="Enable Copilot CLI Sandbox Mode (--sandbox)" />
+
+            <Button Classes="btn btn-primary" HorizontalAlignment="Left" Content="Save Tool Policy" Command="{Binding SaveToolFiltersCommand}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- Form Tambah / Edit MCP Server -->
+      <Border Grid.Column="1" Classes="gh-card" VerticalAlignment="Top">
+        <StackPanel Spacing="11">
+          <TextBlock Text="Add / Edit MCP Server" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+
+          <StackPanel Spacing="4">
+            <TextBlock Text="Server Name" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBox Text="{Binding ServerName, Mode=TwoWay}" PlaceholderText="e.g. github-mcp or filesystem" />
+          </StackPanel>
+
+          <StackPanel Spacing="4">
+            <TextBlock Text="Transport Type" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+            <ComboBox ItemsSource="{Binding ServerTypes}" SelectedItem="{Binding ServerType, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+          </StackPanel>
+
+          <StackPanel Spacing="4" IsVisible="{Binding IsStdioType}">
+            <TextBlock Text="Command" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBox Text="{Binding Command, Mode=TwoWay}" PlaceholderText="e.g. npx" />
+          </StackPanel>
+
+          <StackPanel Spacing="4" IsVisible="{Binding IsStdioType}">
+            <TextBlock Text="Arguments (space-separated)" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBox Text="{Binding ArgsText, Mode=TwoWay}" PlaceholderText="e.g. -y @modelcontextprotocol/server-filesystem ." />
+          </StackPanel>
+
+          <StackPanel Spacing="4" IsVisible="{Binding IsRemoteType}">
+            <TextBlock Text="Endpoint URL" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBox Text="{Binding Url, Mode=TwoWay}" PlaceholderText="https://example.com/mcp" />
+          </StackPanel>
+
+          <StackPanel Spacing="4">
+            <TextBlock Text="Allowed Tools (comma-separated)" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBox Text="{Binding ToolsText, Mode=TwoWay}" PlaceholderText="*" />
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+            <Button Classes="btn btn-primary" Content="Save Server" Command="{Binding AddOrUpdateServerCommand}" />
+            <Button Classes="btn" Content="Reset" Command="{Binding ClearFormCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

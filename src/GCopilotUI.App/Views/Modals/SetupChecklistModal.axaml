@@ -1,0 +1,147 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:GCopilotUI.App.Controls"
+             xmlns:conv="using:GCopilotUI.App.Converters"
+             x:Class="GCopilotUI.App.Views.Modals.SetupChecklistModal">
+  <Border Background="{StaticResource ModalBackdropBrush}">
+    <Border Width="560"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Center"
+            Background="{StaticResource BgPanelBrush}"
+            BorderBrush="{StaticResource BorderMainBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="22">
+      <StackPanel Spacing="14">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Width="38" Height="38" CornerRadius="8"
+                  Background="{StaticResource AccentBlueSoftBrush}"
+                  BorderBrush="{StaticResource AccentBlueBrush}"
+                  BorderThickness="1"
+                  Margin="0,0,12,0">
+            <ctrl:SvgIcon IconName="sparkles" Width="20" Height="20" Foreground="{StaticResource AccentBlueBrush}" />
+          </Border>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+            <TextBlock Text="{Binding PreflightBannerHeadline}"
+                       FontSize="15.5"
+                       FontWeight="Bold"
+                       Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBlock Text="{Binding PreflightBannerMessage}"
+                       TextWrapping="Wrap"
+                       FontSize="11.5"
+                       Foreground="{StaticResource TextSecondaryBrush}" />
+          </StackPanel>
+          <Button Grid.Column="2"
+                  Classes="btn"
+                  Width="30"
+                  Padding="0"
+                  VerticalAlignment="Top"
+                  Command="{Binding DismissSetupModalCommand}">
+            <ctrl:SvgIcon IconName="x" Width="14" Height="14" Foreground="{StaticResource TextSecondaryBrush}" />
+          </Button>
+        </Grid>
+
+        <!-- Daftar hasil pemeriksaan Startup Preflight -->
+        <ItemsControl ItemsSource="{Binding SetupChecklistItems}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="gh-subcard" Margin="0,0,0,8" Padding="11,9">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <ctrl:SvgIcon IconName="{Binding State, Converter={x:Static conv:StatusConverters.PreflightItemIcon}}"
+                                Width="16" Height="16"
+                                Margin="0,0,10,0"
+                                Foreground="{Binding State, Converter={x:Static conv:StatusConverters.PreflightItemBrush}}" />
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2"
+                             Text="{Binding State}"
+                             FontSize="10.5"
+                             FontWeight="SemiBold"
+                             VerticalAlignment="Center"
+                             Margin="10,0,0,0"
+                             Foreground="{Binding State, Converter={x:Static conv:StatusConverters.PreflightItemBrush}}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Progress bar unduhan portable CLI jika sedang berjalan -->
+        <Border Classes="gh-subcard" IsVisible="{Binding RuntimeAuth.IsInstallingBinary}" Padding="10">
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{Binding RuntimeAuth.DownloadStage}" FontSize="11.5" Foreground="{StaticResource AccentBlueBrush}" />
+              <TextBlock Grid.Column="1" Text="{Binding RuntimeAuth.DownloadPercent, StringFormat={}{0:F0}%}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+            </Grid>
+            <ProgressBar Value="{Binding RuntimeAuth.DownloadPercent}" Minimum="0" Maximum="100" Height="6"
+                         Foreground="{StaticResource AccentBlueBrush}" Background="{StaticResource BgPanelBrush}" />
+          </StackPanel>
+        </Border>
+
+        <!-- Tombol aksi cepat 1-klik -->
+        <WrapPanel Orientation="Horizontal" ItemHeight="32">
+          <Button Classes="btn btn-primary"
+                  Margin="0,0,8,6"
+                  IsVisible="{Binding IsCliMissing}"
+                  IsEnabled="{Binding !RuntimeAuth.IsInstallingBinary}"
+                  Command="{Binding InstallCliFromSetupModalCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctrl:SvgIcon IconName="download" Width="13" Height="13" Foreground="{StaticResource TextPrimaryBrush}" />
+              <TextBlock Text="Install Portable Copilot CLI" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Button Classes="btn"
+                  Margin="0,0,8,6"
+                  IsVisible="{Binding IsCliMissing}"
+                  Command="{Binding BrowseBinaryFromSetupModalCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctrl:SvgIcon IconName="folder" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+              <TextBlock Text="Browse copilot.exe" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Button Classes="btn btn-primary"
+                  Margin="0,0,8,6"
+                  IsVisible="{Binding IsAuthRequired}"
+                  Command="{Binding SignInFromSetupModalCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctrl:SvgIcon IconName="login" Width="13" Height="13" Foreground="{StaticResource TextPrimaryBrush}" />
+              <TextBlock Text="Sign In via Device Code" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Button Classes="btn"
+                  Margin="0,0,8,6"
+                  Command="{Binding GoToRuntimeTabFromModalCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctrl:SvgIcon IconName="key" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+              <TextBlock Text="Use PAT / BYOK" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Button Classes="btn"
+                  Margin="0,0,8,6"
+                  Command="{Binding RecheckEnvironmentCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctrl:SvgIcon IconName="refresh" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+              <TextBlock Text="Re-check" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </WrapPanel>
+
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="You can reopen this checklist anytime from the status bar or Runtime &amp; Auth tab."
+                     FontSize="11"
+                     TextWrapping="Wrap"
+                     Margin="0,0,12,0"
+                     VerticalAlignment="Center"
+                     Foreground="{StaticResource TextMutedBrush}" />
+          <Button Grid.Column="1" Classes="btn" Content="{Binding SetupModalDismissText}" Command="{Binding DismissSetupModalCommand}" />
+        </Grid>
+      </StackPanel>
+    </Border>
+  </Border>
+</UserControl>

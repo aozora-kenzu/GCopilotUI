@@ -1,0 +1,209 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="using:GCopilotUI.App.Controls"
+        xmlns:conv="using:GCopilotUI.App.Converters"
+        xmlns:views="using:GCopilotUI.App.Views"
+        xmlns:modals="using:GCopilotUI.App.Views.Modals"
+        x:Class="GCopilotUI.App.Views.MainWindow"
+        Title="GCopilotUI — Portable GitHub Copilot CLI"
+        Icon="avares://GCopilotUI/Assets/icon.ico"
+        Width="1320"
+        Height="840"
+        MinWidth="980"
+        MinHeight="620"
+        WindowDecorations="BorderOnly"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="-1"
+        Background="{StaticResource BgBaseBrush}">
+
+  <Grid>
+    <!-- Shell Utama: Frameless Titlebar + Chat Workspace + Collapsible Live Logs -->
+    <Grid RowDefinitions="36,*,Auto">
+
+      <!-- ==================== CUSTOM FRAMELESS TITLEBAR ==================== -->
+      <Border Grid.Row="0"
+              Background="{StaticResource BgDarkerBrush}"
+              BorderBrush="{StaticResource BorderSubtleBrush}"
+              BorderThickness="0,0,0,1"
+              PointerPressed="OnTitleBarPointerPressed">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+
+          <!-- Logo, Judul App & Toggle Sidebar -->
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0" VerticalAlignment="Center">
+            <Image Source="avares://GCopilotUI/Assets/appicon.png" Width="18" Height="18" />
+            <TextBlock Text="GCopilotUI" FontSize="12.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding AppVersionDisplay}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+            <Border Width="1" Height="14" Background="{StaticResource BorderSubtleBrush}" Margin="4,0" />
+            <Button Classes="btn"
+                    Width="26"
+                    Height="24"
+                    Padding="0"
+                    ToolTip.Tip="Toggle sidebar (Ctrl+B)"
+                    Command="{Binding Chat.ToggleSidebarCommand}">
+              <ctrl:SvgIcon IconName="panel-left" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+            </Button>
+          </StackPanel>
+
+          <!-- Indikator Status Preflight & Engine + Quick Recheck -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Button Background="{StaticResource BgPanelBrush}"
+                    BorderBrush="{StaticResource BorderMainBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Height="24"
+                    Padding="10,0"
+                    Cursor="Hand"
+                    Command="{Binding OpenSetupModalCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Ellipse Width="7" Height="7"
+                         Fill="{Binding PreflightState, Converter={x:Static conv:StatusConverters.PreflightReadinessBrush}}" />
+                <TextBlock Text="{Binding PreflightBadgeText}" FontSize="11" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <Border Background="{StaticResource BgPanelBrush}"
+                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Height="24"
+                    Padding="10,0">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Ellipse Width="7" Height="7"
+                         Fill="{Binding EngineState, Converter={x:Static conv:StatusConverters.EngineStateBrush}}" />
+                <TextBlock Text="{Binding EngineBadgeText}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Border>
+
+            <Button Classes="btn"
+                    Height="24"
+                    Padding="8,0"
+                    ToolTip.Tip="Re-check Copilot CLI and login status"
+                    IsEnabled="{Binding !IsCheckingEnvironment}"
+                    Command="{Binding RecheckEnvironmentCommand}">
+              <ctrl:SvgIcon IconName="refresh" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+            </Button>
+          </StackPanel>
+
+          <!-- Live Logs Toggle + Window Controls Custom (Minimize / Maximize / Close) -->
+          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button Classes="btn"
+                    Height="24"
+                    Padding="8,0"
+                    Margin="0,0,8,0"
+                    Command="{Binding ToggleLogDrawerCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <ctrl:SvgIcon IconName="panel-bottom" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Text="Live Logs" FontSize="11" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="win-ctrl" Content="—" ToolTip.Tip="Minimize" Click="OnMinimizeClick" />
+            <Button Classes="win-ctrl"
+                    Content="{Binding IsMaximized, Converter={x:Static conv:StatusConverters.MaximizeGlyphConverter}}"
+                    ToolTip.Tip="Maximize / Restore"
+                    Click="OnMaximizeRestoreClick" />
+            <Button Classes="win-ctrl win-close" Content="✕" ToolTip.Tip="Close" Click="OnCloseClick" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- ==================== KONTEN UTAMA (CHAT BERSIH TANPA TOP TABS) ==================== -->
+      <Grid Grid.Row="1" Background="{StaticResource BgBaseBrush}">
+        <views:ChatView DataContext="{Binding Chat}" />
+      </Grid>
+
+      <!-- ==================== COLLAPSIBLE LIVE LOGS DRAWER ==================== -->
+      <Border Grid.Row="2"
+              Height="210"
+              IsVisible="{Binding IsLogDrawerOpen}"
+              Background="{StaticResource BgDarkerBrush}"
+              BorderBrush="{StaticResource BorderMainBrush}"
+              BorderThickness="0,1,0,0">
+        <Grid RowDefinitions="34,*">
+          <Border Grid.Row="0"
+                  Background="{StaticResource BgPanelBrush}"
+                  BorderBrush="{StaticResource BorderSubtleBrush}"
+                  BorderThickness="0,0,0,1"
+                  Padding="10,0">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <ctrl:SvgIcon IconName="terminal" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+                <TextBlock Text="LIVE LOGS (SECRET-REDACTED)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding LogLevelOptions}"
+                          SelectedItem="{Binding LogLevelFilter, Mode=TwoWay}"
+                          Width="74" MinHeight="24" Height="24" FontSize="10.5" Padding="6,2" />
+                <TextBox Text="{Binding LogSearchQuery, Mode=TwoWay}"
+                         PlaceholderText="Filter logs..."
+                         Width="190" MinHeight="24" Height="24" FontSize="11" Padding="7,2" />
+              </StackPanel>
+
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Button Classes="btn" Height="24" Padding="8,0" FontSize="10.5" Content="Copy" Command="{Binding CopyLogsCommand}" />
+                <Button Classes="btn" Height="24" Padding="8,0" FontSize="10.5" Content="Export" Command="{Binding ExportLogsCommand}" />
+                <Button Classes="btn" Height="24" Padding="8,0" FontSize="10.5" Content="Clear" Command="{Binding ClearLogsCommand}" />
+                <Button Classes="btn" Height="24" Width="26" Padding="0" Command="{Binding ToggleLogDrawerCommand}">
+                  <ctrl:SvgIcon IconName="x" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                </Button>
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <ScrollViewer Grid.Row="1" Padding="10,6">
+            <ItemsControl ItemsSource="{Binding FilteredLogs}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,1">
+                    <TextBlock Text="{Binding FormattedTimestamp}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                    <TextBlock Text="{Binding LevelTag}" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{Binding Level, Converter={x:Static conv:StatusConverters.LogLevelBrush}}" />
+                    <TextBlock Text="{Binding Source}" FontSize="11" Foreground="{StaticResource AccentPurpleBrush}" />
+                    <SelectableTextBlock Text="{Binding Message}" FontSize="11" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- ==================== IN-APP TOAST OVERLAY ==================== -->
+    <ItemsControl ItemsSource="{Binding Toasts}"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Bottom"
+                  Margin="0,0,18,22"
+                  Width="340"
+                  IsHitTestVisible="True">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border Background="{StaticResource BgPanelBrush}"
+                  BorderBrush="{Binding Kind, Converter={x:Static conv:StatusConverters.ToastKindBrush}}"
+                  BorderThickness="3,1,1,1"
+                  CornerRadius="6"
+                  Padding="12,9"
+                  Margin="0,0,0,8">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <ctrl:SvgIcon IconName="{Binding IconName}" Width="15" Height="15" Margin="0,0,9,0"
+                            Foreground="{Binding Kind, Converter={x:Static conv:StatusConverters.ToastKindBrush}}" />
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                <TextBlock Text="{Binding Message}" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+              </StackPanel>
+              <Button Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="2" VerticalAlignment="Top" Cursor="Hand"
+                      Command="{Binding $parent[Window].DataContext.DismissToastCommand}"
+                      CommandParameter="{Binding Id}">
+                <ctrl:SvgIcon IconName="x" Width="12" Height="12" Foreground="{StaticResource TextMutedBrush}" />
+              </Button>
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!-- ==================== CUSTOM MODALS (ZERO OS DIALOG) ==================== -->
+    <modals:SettingsModal IsVisible="{Binding IsSettingsModalOpen}" />
+    <modals:SetupChecklistModal IsVisible="{Binding IsSetupModalOpen}" />
+    <modals:DeviceLoginModal IsVisible="{Binding IsDeviceLoginModalOpen}" />
+    <modals:ConfirmModal IsVisible="{Binding IsConfirmModalOpen}" />
+    <modals:AboutModal IsVisible="{Binding IsAboutModalOpen}" />
+  </Grid>
+</Window>

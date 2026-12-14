@@ -1,0 +1,103 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:GCopilotUI.App.Controls"
+             x:Class="GCopilotUI.App.Views.Modals.AboutModal">
+  <Border Background="{StaticResource ModalBackdropBrush}">
+    <Border Width="480"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Center"
+            Background="{StaticResource BgPanelBrush}"
+            BorderBrush="{StaticResource BorderMainBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="22">
+      <StackPanel Spacing="14">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Image Source="avares://GCopilotUI/Assets/appicon.png"
+                 Width="48"
+                 Height="48"
+                 Margin="0,0,14,0" />
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+            <TextBlock Text="GCopilotUI" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBlock Text="{Binding AboutSubtitleDisplay}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+          </StackPanel>
+          <Button Grid.Column="2"
+                  Classes="btn"
+                  Width="30"
+                  Padding="0"
+                  VerticalAlignment="Top"
+                  Command="{Binding CloseAboutModalCommand}">
+            <ctrl:SvgIcon IconName="x" Width="14" Height="14" Foreground="{StaticResource TextSecondaryBrush}" />
+          </Button>
+        </Grid>
+
+        <Border Height="1" Background="{StaticResource BorderSubtleBrush}" />
+
+        <TextBlock Text="100% portable Windows desktop interface for GitHub Copilot CLI via Agent Client Protocol (ACP). Built with .NET 10, Avalonia UI 12, and Zero WebView2."
+                   TextWrapping="Wrap"
+                   FontSize="12"
+                   LineHeight="19"
+                   Foreground="{StaticResource TextSecondaryBrush}" />
+
+        <!-- Metadata pengembang tanpa garis bawah pada link -->
+        <Border Classes="gh-subcard" Padding="12">
+          <Grid ColumnDefinitions="115,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="7">
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Developer" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+            <TextBlock Grid.Row="0" Grid.Column="1" Text="Aozora Kenzu" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11.5" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Organization" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="AKZ Team" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11.5" />
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="Email" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+            <Button Grid.Row="2" Grid.Column="1"
+                    Background="Transparent" BorderThickness="0" Padding="0" MinHeight="0"
+                    HorizontalAlignment="Left" Cursor="Hand"
+                    Command="{Binding OpenExternalLinkCommand}"
+                    CommandParameter="mailto:aozora@botsec.dev">
+              <TextBlock Text="aozora@botsec.dev" Foreground="{StaticResource AccentBlueBrush}" FontSize="11.5" />
+            </Button>
+
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="Website" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+            <Button Grid.Row="3" Grid.Column="1"
+                    Background="Transparent" BorderThickness="0" Padding="0" MinHeight="0"
+                    HorizontalAlignment="Left" Cursor="Hand"
+                    Command="{Binding OpenExternalLinkCommand}"
+                    CommandParameter="https://botsec.dev">
+              <TextBlock Text="https://botsec.dev" Foreground="{StaticResource AccentBlueBrush}" FontSize="11.5" />
+            </Button>
+
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="Telegram" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+            <Button Grid.Row="4" Grid.Column="1"
+                    Background="Transparent" BorderThickness="0" Padding="0" MinHeight="0"
+                    HorizontalAlignment="Left" Cursor="Hand"
+                    Command="{Binding OpenExternalLinkCommand}"
+                    CommandParameter="https://t.me/AozoraKZ">
+              <TextBlock Text="https://t.me/AozoraKZ" Foreground="{StaticResource AccentBlueBrush}" FontSize="11.5" />
+            </Button>
+
+            <TextBlock Grid.Row="5" Grid.Column="0" Text="GitHub" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+            <Button Grid.Row="5" Grid.Column="1"
+                    Background="Transparent" BorderThickness="0" Padding="0" MinHeight="0"
+                    HorizontalAlignment="Left" Cursor="Hand"
+                    Command="{Binding OpenExternalLinkCommand}"
+                    CommandParameter="https://github.com/aozora-kenzu">
+              <TextBlock Text="https://github.com/aozora-kenzu" Foreground="{StaticResource AccentBlueBrush}" FontSize="11.5" />
+            </Button>
+          </Grid>
+        </Border>
+
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="MIT License — Copyright (c) 2026 Aozora Kenzu / AKZ Team"
+                     FontSize="11"
+                     VerticalAlignment="Center"
+                     Foreground="{StaticResource TextMutedBrush}" />
+          <Button Grid.Column="1"
+                  Classes="btn btn-primary"
+                  Content="Close"
+                  MinWidth="84"
+                  Command="{Binding CloseAboutModalCommand}" />
+        </Grid>
+      </StackPanel>
+    </Border>
+  </Border>
+</UserControl>

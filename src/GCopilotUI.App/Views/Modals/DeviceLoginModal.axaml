@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:GCopilotUI.App.Controls"
+             x:Class="GCopilotUI.App.Views.Modals.DeviceLoginModal">
+  <Border Background="{StaticResource ModalBackdropBrush}">
+    <Border Width="490"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Center"
+            Background="{StaticResource BgPanelBrush}"
+            BorderBrush="{StaticResource BorderMainBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="22">
+      <StackPanel Spacing="14">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <ctrl:SvgIcon IconName="login" Width="20" Height="20" Foreground="{StaticResource AccentBlueBrush}" Margin="0,0,10,0" />
+          <StackPanel Grid.Column="1" Spacing="2">
+            <TextBlock Text="GitHub Device Code Sign In"
+                       FontSize="15"
+                       FontWeight="Bold"
+                       Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBlock Text="Authenticate GitHub Copilot CLI without opening a terminal."
+                       FontSize="11.5"
+                       Foreground="{StaticResource TextSecondaryBrush}" />
+          </StackPanel>
+          <Button Grid.Column="2"
+                  Classes="btn"
+                  Width="30"
+                  Padding="0"
+                  Command="{Binding CancelDeviceLoginModalCommand}">
+            <ctrl:SvgIcon IconName="x" Width="14" Height="14" Foreground="{StaticResource TextSecondaryBrush}" />
+          </Button>
+        </Grid>
+
+        <Border Classes="gh-subcard" Padding="16">
+          <StackPanel Spacing="10" HorizontalAlignment="Center">
+            <TextBlock Text="ONE-TIME VERIFICATION CODE"
+                       FontSize="10.5"
+                       HorizontalAlignment="Center"
+                       Foreground="{StaticResource TextMutedBrush}" />
+            <SelectableTextBlock Text="{Binding DeviceUserCode}"
+                                 FontSize="28"
+                                 FontWeight="Bold"
+                                 HorizontalAlignment="Center"
+                                 Foreground="{StaticResource AccentBlueBrush}" />
+            <TextBlock Text="{Binding DeviceVerificationUri}"
+                       FontSize="11.5"
+                       HorizontalAlignment="Center"
+                       Foreground="{StaticResource TextSecondaryBrush}" />
+          </StackPanel>
+        </Border>
+
+        <TextBlock Text="{Binding DeviceLoginStatus}"
+                   TextWrapping="Wrap"
+                   FontSize="12"
+                   LineHeight="18"
+                   Foreground="{StaticResource TextPrimaryBrush}" />
+
+        <ProgressBar IsIndeterminate="True"
+                     Height="4"
+                     IsVisible="{Binding IsDeviceLoginRunning}"
+                     Foreground="{StaticResource AccentBlueBrush}"
+                     Background="{StaticResource BgDarkerBrush}" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+          <Button Classes="btn" Content="Cancel" Command="{Binding CancelDeviceLoginModalCommand}" />
+          <Button Classes="btn btn-primary"
+                  Command="{Binding CopyDeviceCodeAndOpenBrowserCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctrl:SvgIcon IconName="external-link" Width="13" Height="13" Foreground="{StaticResource TextPrimaryBrush}" />
+              <TextBlock Text="Copy Code &amp; Open GitHub" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Border>
+</UserControl>

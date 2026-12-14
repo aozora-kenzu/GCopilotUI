@@ -1,0 +1,110 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:GCopilotUI.App.Controls"
+             xmlns:conv="using:GCopilotUI.App.Converters"
+             x:Class="GCopilotUI.App.Views.WorkspacesView">
+
+  <Grid ColumnDefinitions="360,*" Margin="18">
+    <!-- Daftar Workspace -->
+    <Border Grid.Column="0" Classes="gh-card" Margin="0,0,14,0">
+      <Grid RowDefinitions="Auto,Auto,*">
+        <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,12">
+          <TextBlock Text="Project Workspaces" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+          <TextBlock Text="Manage local folders used as working directory (cwd) for Copilot CLI ACP sessions."
+                     FontSize="11.5" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="0,0,0,12">
+          <TextBox Text="{Binding NewFolderPath, Mode=TwoWay}" PlaceholderText="Paste folder path..." />
+          <Button Grid.Column="1" Classes="btn" Content="Browse" Command="{Binding BrowseFolderCommand}" />
+          <Button Grid.Column="2" Classes="btn btn-primary" Content="Add" Command="{Binding AddWorkspaceCommand}" />
+        </Grid>
+
+        <ListBox Grid.Row="2"
+                 ItemsSource="{Binding Workspaces}"
+                 SelectedItem="{Binding SelectedWorkspace, Mode=TwoWay}"
+                 Background="Transparent"
+                 BorderThickness="0">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="gh-subcard" Margin="0,0,0,6" Padding="10,8">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                  <ctrl:SvgIcon IconName="folder-code" Width="15" Height="15" Margin="0,0,8,0"
+                                Foreground="{StaticResource AccentBlueBrush}" />
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="{Binding FolderPath}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <Button Grid.Column="2" Classes="btn" Height="24" Padding="7,0" Margin="6,0,4,0" FontSize="10.5"
+                          Content="{Binding IsPinned, Converter={x:Static conv:StatusConverters.PinButtonLabel}}"
+                          Command="{Binding $parent[UserControl].DataContext.TogglePinCommand}"
+                          CommandParameter="{Binding}" />
+                  <Button Grid.Column="3" Classes="btn btn-danger" Height="24" Width="26" Padding="0"
+                          Command="{Binding $parent[UserControl].DataContext.RemoveWorkspaceCommand}"
+                          CommandParameter="{Binding}">
+                    <ctrl:SvgIcon IconName="trash" Width="12" Height="12" Foreground="{StaticResource AccentRedBrush}" />
+                  </Button>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Border>
+
+    <!-- Detail Inspeksi Workspace Terpilih -->
+    <Border Grid.Column="1" Classes="gh-card">
+      <Grid RowDefinitions="Auto,Auto,*">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="3">
+            <TextBlock Text="{Binding SelectedWorkspace.Name, FallbackValue=Select a Workspace}"
+                       FontSize="16" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBlock Text="{Binding SelectedWorkspace.FolderPath, FallbackValue=No folder selected}"
+                       FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+            <Button Classes="btn" Content="Open Explorer" Command="{Binding OpenInExplorerCommand}" />
+            <Button Classes="btn btn-primary" Command="{Binding OpenInChatCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ctrl:SvgIcon IconName="chat" Width="13" Height="13" Foreground="{StaticResource TextPrimaryBrush}" />
+                <TextBlock Text="Start Chat Here" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+
+        <!-- Ringkasan Git & Instructions File -->
+        <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,14,0,14">
+          <Border Classes="gh-subcard" Margin="0,0,10,6" Padding="10,7">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <ctrl:SvgIcon IconName="git-branch" Width="14" Height="14" Foreground="{StaticResource AccentPurpleBrush}" />
+              <TextBlock Text="Git Branch:" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+              <TextBlock Text="{Binding GitBranchDisplay}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+            </StackPanel>
+          </Border>
+          <Border Classes="gh-subcard" Margin="0,0,10,6" Padding="10,7">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <ctrl:SvgIcon IconName="file" Width="14" Height="14" Foreground="{StaticResource AccentGreenBrush}" />
+              <TextBlock Text="Instructions:" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+              <TextBlock Text="{Binding InstructionsFileDisplay}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+            </StackPanel>
+          </Border>
+        </WrapPanel>
+
+        <!-- Preview Isi .github/copilot-instructions.md atau AGENTS.md -->
+        <Border Grid.Row="2" Classes="gh-subcard" Padding="12">
+          <Grid RowDefinitions="Auto,*">
+            <TextBlock Grid.Row="0" Text="PROJECT INSTRUCTIONS PREVIEW" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,8" />
+            <ScrollViewer Grid.Row="1">
+              <SelectableTextBlock Text="{Binding InstructionsPreviewDisplay}"
+                                   FontSize="11.5"
+                                   LineHeight="19"
+                                   TextWrapping="Wrap"
+                                   Foreground="{StaticResource TextSecondaryBrush}" />
+            </ScrollViewer>
+          </Grid>
+        </Border>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

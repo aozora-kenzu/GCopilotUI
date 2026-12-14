@@ -1,0 +1,225 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:GCopilotUI.App.Controls"
+             xmlns:conv="using:GCopilotUI.App.Converters"
+             x:Class="GCopilotUI.App.Views.RuntimeAuthView">
+
+  <ScrollViewer Padding="18">
+    <StackPanel Spacing="14" MaxWidth="1120" HorizontalAlignment="Stretch">
+
+      <!-- Kartu 1: Ringkasan Startup Preflight Check -->
+      <Border Classes="gh-card">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <ctrl:SvgIcon IconName="shield-check" Width="16" Height="16"
+                              Foreground="{Binding Readiness, Converter={x:Static conv:StatusConverters.PreflightReadinessBrush}}" />
+                <TextBlock Text="{Binding PreflightHeadline}" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+              </StackPanel>
+              <TextBlock Text="{Binding PreflightDescription}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="btn" Command="{Binding RecheckEnvironmentCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ctrl:SvgIcon IconName="refresh" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Text="Re-check Environment" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </Grid>
+
+          <ItemsControl ItemsSource="{Binding PreflightItems}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Classes="gh-subcard" Margin="0,0,0,6" Padding="10,8">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <ctrl:SvgIcon IconName="{Binding State, Converter={x:Static conv:StatusConverters.PreflightItemIcon}}"
+                                  Width="15" Height="15" Margin="0,0,10,0"
+                                  Foreground="{Binding State, Converter={x:Static conv:StatusConverters.PreflightItemBrush}}" />
+                    <StackPanel Grid.Column="1" Spacing="1">
+                      <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                      <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding State}" FontSize="10.5" FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               Foreground="{Binding State, Converter={x:Static conv:StatusConverters.PreflightItemBrush}}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- Grid 2 Kolom: Binary Manager & ACP Engine -->
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+        <!-- Binary Manager -->
+        <Border Grid.Column="0" Classes="gh-card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="GitHub Copilot CLI Binary" FontSize="14.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+
+            <Border Classes="gh-subcard" Padding="10">
+              <Grid ColumnDefinitions="95,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="5">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding CliVersion}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Source" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CliSource}" FontSize="11.5" Foreground="{StaticResource AccentBlueBrush}" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Executable" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CliPath, FallbackValue=Not detected}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="PowerShell" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding PowerShellSummary}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+              </Grid>
+            </Border>
+
+            <StackPanel Spacing="6" IsVisible="{Binding IsInstallingBinary}">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding DownloadStage}" FontSize="11" Foreground="{StaticResource AccentBlueBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding DownloadPercent, StringFormat={}{0:F0}%}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+              </Grid>
+              <ProgressBar Value="{Binding DownloadPercent}" Minimum="0" Maximum="100" Height="6"
+                           Foreground="{StaticResource AccentBlueBrush}" Background="{StaticResource BgDarkerBrush}" />
+            </StackPanel>
+
+            <TextBlock Text="{Binding LastInstallVerification}"
+                       IsVisible="{Binding HasInstallVerification}"
+                       FontSize="11"
+                       Foreground="{Binding IsLastInstallError, Converter={x:Static conv:StatusConverters.ErrorBoolBrush}}"
+                       TextWrapping="Wrap" />
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="btn btn-primary"
+                      IsEnabled="{Binding !IsInstallingBinary}"
+                      Command="{Binding InstallOrUpdatePortableCliCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <ctrl:SvgIcon IconName="download" Width="13" Height="13" Foreground="{StaticResource TextPrimaryBrush}" />
+                  <TextBlock Text="Install / Update Portable CLI" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Classes="btn btn-danger"
+                      IsVisible="{Binding IsInstallingBinary}"
+                      Content="Cancel"
+                      Command="{Binding CancelBinaryInstallCommand}" />
+            </StackPanel>
+
+            <StackPanel Spacing="4" Margin="0,4,0,0">
+              <TextBlock Text="Custom copilot.exe Path (optional)" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                <TextBox Text="{Binding CustomCopilotPath, Mode=TwoWay}" PlaceholderText="Leave empty for portable / PATH" />
+                <Button Grid.Column="1" Classes="btn" Content="Browse" Command="{Binding BrowseCustomBinaryCommand}" />
+                <Button Grid.Column="2" Classes="btn" Content="Save" Command="{Binding SaveCustomBinaryPathCommand}" />
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- ACP Engine Control -->
+        <Border Grid.Column="1" Classes="gh-card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="ACP Engine Process" FontSize="14.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+
+            <Border Classes="gh-subcard" Padding="10">
+              <Grid ColumnDefinitions="95,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="5">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="State" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding EngineState}" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="{Binding EngineState, Converter={x:Static conv:StatusConverters.EngineStateBrush}}" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Process PID" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding EnginePidText}" FontSize="11.5" Foreground="{StaticResource TextPrimaryBrush}" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Detail" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding EngineDetail}" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+              </Grid>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="btn btn-success"
+                      IsEnabled="{Binding CanStartOrRestartEngine}"
+                      Command="{Binding StartOrRestartEngineCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <ctrl:SvgIcon IconName="play" Width="13" Height="13" Foreground="{StaticResource AccentGreenBrush}" />
+                  <TextBlock Text="Start / Restart ACP" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Classes="btn btn-danger"
+                      IsEnabled="{Binding IsEngineRunning}"
+                      Command="{Binding StopEngineCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <ctrl:SvgIcon IconName="stop" Width="13" Height="13" Foreground="{StaticResource AccentRedBrush}" />
+                  <TextBlock Text="Stop ACP" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+
+            <TextBlock Text="Runs copilot --acp in isolated COPILOT_HOME (data/copilot-home) with COPILOT_AUTO_UPDATE=false."
+                       FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Kartu 3: Authentication (GitHub OAuth Device Flow, Fine-Grained PAT, BYOK) -->
+      <Border Classes="gh-card">
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Authentication (Zero Terminal)" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+              <TextBlock Text="{Binding AuthDetail}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+            </StackPanel>
+            <Border Grid.Column="1" Classes="gh-subcard" Padding="10,5" VerticalAlignment="Center">
+              <TextBlock FontSize="11.5" Foreground="{StaticResource TextPrimaryBrush}">
+                <Run Text="Active: " Foreground="{StaticResource TextMutedBrush}" />
+                <Run Text="{Binding AuthAccountLabel}" FontWeight="SemiBold" />
+              </TextBlock>
+            </Border>
+          </Grid>
+
+          <StackPanel Spacing="10">
+            <!-- Mode 1: GitHub Device Flow -->
+            <Border Classes="gh-subcard" Padding="12">
+              <StackPanel Spacing="9">
+                <TextBlock Text="1. GitHub OAuth Device Flow" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                <TextBlock Text="Signs in via github.com/login/device and stores OAuth session inside portable data/copilot-home."
+                           FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Classes="btn btn-primary" Content="Sign In via Device Code" Command="{Binding SignInDeviceCodeCommand}" />
+                  <Button Classes="btn" Content="Sign Out" IsVisible="{Binding HasOAuthSession}" Command="{Binding SignOutOAuthCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Mode 2: Fine-Grained PAT (DPAPI) -->
+            <Border Classes="gh-subcard" Padding="12">
+              <StackPanel Spacing="9">
+                <TextBlock Text="2. Fine-Grained PAT (DPAPI)" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                <TextBox PasswordChar="●" Text="{Binding PatInput, Mode=TwoWay}" PlaceholderText="github_pat_..." />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Classes="btn btn-primary" Content="Save PAT" Command="{Binding SavePatCommand}" />
+                  <Button Classes="btn btn-danger" Content="Clear PAT" IsVisible="{Binding HasStoredPat}" Command="{Binding ClearPatCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Mode 3: BYOK Provider -->
+            <Border Classes="gh-subcard" Padding="12">
+              <StackPanel Spacing="7">
+                <CheckBox IsChecked="{Binding ByokEnabled, Mode=TwoWay}" Content="3. Enable BYOK Provider" FontWeight="SemiBold" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                  <ComboBox Grid.Column="0" ItemsSource="{Binding ByokProviderTypes}" SelectedItem="{Binding ByokProviderType, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                  <ComboBox Grid.Column="1" ItemsSource="{Binding ByokWireApis}" SelectedItem="{Binding ByokWireApi, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                </Grid>
+                <TextBox Text="{Binding ByokBaseUrl, Mode=TwoWay}" PlaceholderText="Base URL (https://...)" />
+                <TextBox Text="{Binding ByokModelName, Mode=TwoWay}" PlaceholderText="Model ID (optional)" />
+                <TextBox PasswordChar="●" Text="{Binding ByokApiKeyInput, Mode=TwoWay}" PlaceholderText="Provider API Key (DPAPI)" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Classes="btn btn-primary" Content="Save BYOK" Command="{Binding SaveByokConfigCommand}" />
+                  <Button Classes="btn btn-danger" Content="Clear Key" IsVisible="{Binding HasStoredByokKey}" Command="{Binding ClearByokKeyCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -1,0 +1,947 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:GCopilotUI.App.Controls"
+             xmlns:conv="using:GCopilotUI.App.Converters"
+             x:Class="GCopilotUI.App.Views.ChatView">
+
+  <Grid ColumnDefinitions="Auto,*">
+
+    <!-- ==================== SIDEBAR KIRI BERGAYA ANTIGRAVITY (PROJECTS & CHATS) ==================== -->
+    <Border Grid.Column="0"
+            Width="268"
+            IsVisible="{Binding IsSidebarVisible}"
+            Background="{StaticResource BgPanelBrush}"
+            BorderBrush="{StaticResource BorderMainBrush}"
+            BorderThickness="0,0,1,0">
+      <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+        <!-- Header: + New Conversation -->
+        <Border Grid.Row="0" Padding="10,10,10,6">
+          <Button Classes="btn"
+                  Height="34"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Left"
+                  Padding="10,0"
+                  Command="{Binding CreateNewSessionCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <ctrl:SvgIcon IconName="plus" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+              <TextBlock Text="New Conversation" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Border>
+
+        <!-- Search Conversations -->
+        <Border Grid.Row="1" Padding="10,2,10,8">
+          <TextBox PlaceholderText="Search conversations..."
+                   Text="{Binding SessionSearchQuery, Mode=TwoWay}"
+                   FontSize="11.5"
+                   MinHeight="28" />
+        </Border>
+
+        <!-- Tree Terpisah: Projects & Chats Biasa -->
+        <ScrollViewer Grid.Row="2" Padding="8,0,8,8">
+          <StackPanel Spacing="12">
+
+            <!-- Seksi 1: Projects -->
+            <StackPanel Spacing="4">
+              <Grid ColumnDefinitions="*,Auto" Margin="4,2,2,2">
+                <TextBlock Text="Projects" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Padding="4,2"
+                        Cursor="Hand"
+                        ToolTip.Tip="Add project folder"
+                        Command="{Binding BrowseNewProjectCommand}">
+                  <ctrl:SvgIcon IconName="plus" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                </Button>
+              </Grid>
+
+              <TextBlock Text="No projects added yet."
+                         IsVisible="{Binding !HasProjectGroups}"
+                         FontSize="11"
+                         Margin="6,2,0,4"
+                         Foreground="{StaticResource TextMutedBrush}" />
+
+              <ItemsControl ItemsSource="{Binding ProjectGroups}" IsVisible="{Binding HasProjectGroups}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Spacing="2" Margin="0,0,0,6">
+                      <!-- Node Folder Project -->
+                      <Border Background="Transparent" CornerRadius="5" Padding="4,4">
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                          <Button Grid.Column="0"
+                                  Background="Transparent"
+                                  BorderThickness="0"
+                                  Padding="2"
+                                  HorizontalAlignment="Stretch"
+                                  HorizontalContentAlignment="Left"
+                                  Cursor="Hand"
+                                  Command="{Binding $parent[UserControl].DataContext.ToggleProjectGroupExpandedCommand}"
+                                  CommandParameter="{Binding}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <ctrl:SvgIcon IconName="folder" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+                              <TextBlock Text="{Binding Name}"
+                                         FontSize="12"
+                                         FontWeight="SemiBold"
+                                         Foreground="{StaticResource TextPrimaryBrush}"
+                                         TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                          </Button>
+                          <Button Grid.Column="1"
+                                  Background="Transparent"
+                                  BorderThickness="0"
+                                  Padding="4"
+                                  Cursor="Hand"
+                                  ToolTip.Tip="New chat in this project"
+                                  Command="{Binding $parent[UserControl].DataContext.CreateNewSessionInProjectCommand}"
+                                  CommandParameter="{Binding FolderPath}">
+                            <ctrl:SvgIcon IconName="plus" Width="11" Height="11" Foreground="{StaticResource TextMutedBrush}" />
+                          </Button>
+                          <Button Grid.Column="2"
+                                  Background="Transparent"
+                                  BorderThickness="0"
+                                  Padding="4"
+                                  Cursor="Hand"
+                                  ToolTip.Tip="Remove project from list"
+                                  Command="{Binding $parent[UserControl].DataContext.RemoveProjectCommand}"
+                                  CommandParameter="{Binding WorkspaceId}">
+                            <ctrl:SvgIcon IconName="x" Width="11" Height="11" Foreground="{StaticResource TextMutedBrush}" />
+                          </Button>
+                        </Grid>
+                      </Border>
+
+                      <!-- Daftar Sesi di Dalam Project -->
+                      <ItemsControl ItemsSource="{Binding Sessions}" IsVisible="{Binding IsExpanded}" Margin="12,0,0,0">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Border Background="{StaticResource BgDarkerBrush}"
+                                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="5"
+                                    Margin="0,0,0,3"
+                                    Padding="8,5">
+                              <Grid ColumnDefinitions="*,Auto,Auto">
+                                <Button Grid.Column="0"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Padding="0"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Cursor="Hand"
+                                        Command="{Binding $parent[UserControl].DataContext.LoadSessionByIdCommand}"
+                                        CommandParameter="{Binding Id}">
+                                  <TextBlock Text="{Binding Title}"
+                                             FontSize="11.5"
+                                             Foreground="{StaticResource TextPrimaryBrush}"
+                                             TextTrimming="CharacterEllipsis" />
+                                </Button>
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding RelativeTimeDisplay}"
+                                           FontSize="10.5"
+                                           Margin="6,0,4,0"
+                                           VerticalAlignment="Center"
+                                           Foreground="{StaticResource TextMutedBrush}" />
+                                <Button Grid.Column="2"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Padding="3"
+                                        Cursor="Hand"
+                                        ToolTip.Tip="Delete session"
+                                        Command="{Binding $parent[UserControl].DataContext.DeleteSessionCommand}"
+                                        CommandParameter="{Binding Id}">
+                                  <ctrl:SvgIcon IconName="trash" Width="11" Height="11" Foreground="{StaticResource TextMutedBrush}" />
+                                </Button>
+                              </Grid>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <!-- Seksi 2: Chats (No Project / Percakapan Biasa) -->
+            <StackPanel Spacing="4">
+              <Grid ColumnDefinitions="*,Auto" Margin="4,2,2,2">
+                <TextBlock Text="Chats" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Padding="4,2"
+                        Cursor="Hand"
+                        ToolTip.Tip="New general chat (No Project)"
+                        Command="{Binding CreateNewGeneralSessionCommand}">
+                  <ctrl:SvgIcon IconName="plus" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                </Button>
+              </Grid>
+
+              <TextBlock Text="No standalone chats yet."
+                         IsVisible="{Binding !HasGeneralSessions}"
+                         FontSize="11"
+                         Margin="6,2,0,4"
+                         Foreground="{StaticResource TextMutedBrush}" />
+
+              <ItemsControl ItemsSource="{Binding GeneralSessions}" IsVisible="{Binding HasGeneralSessions}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Background="{StaticResource BgDarkerBrush}"
+                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="5"
+                            Margin="0,0,0,4"
+                            Padding="8,5">
+                      <Grid ColumnDefinitions="*,Auto,Auto">
+                        <Button Grid.Column="0"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Padding="0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Cursor="Hand"
+                                Command="{Binding $parent[UserControl].DataContext.LoadSessionByIdCommand}"
+                                CommandParameter="{Binding Id}">
+                          <TextBlock Text="{Binding Title}"
+                                     FontSize="11.5"
+                                     Foreground="{StaticResource TextPrimaryBrush}"
+                                     TextTrimming="CharacterEllipsis" />
+                        </Button>
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding RelativeTimeDisplay}"
+                                   FontSize="10.5"
+                                   Margin="6,0,4,0"
+                                   VerticalAlignment="Center"
+                                   Foreground="{StaticResource TextMutedBrush}" />
+                        <Button Grid.Column="2"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Padding="3"
+                                Cursor="Hand"
+                                ToolTip.Tip="Delete session"
+                                Command="{Binding $parent[UserControl].DataContext.DeleteSessionCommand}"
+                                CommandParameter="{Binding Id}">
+                          <ctrl:SvgIcon IconName="trash" Width="11" Height="11" Foreground="{StaticResource TextMutedBrush}" />
+                        </Button>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Footer Sidebar: Export Markdown & Settings -->
+        <Border Grid.Row="3"
+                Padding="10,8"
+                BorderBrush="{StaticResource BorderSubtleBrush}"
+                BorderThickness="0,1,0,0">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <Button Grid.Column="0"
+                    Classes="btn"
+                    Height="30"
+                    HorizontalAlignment="Stretch"
+                    Command="{Binding ExportSessionMarkdownCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ctrl:SvgIcon IconName="export" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Text="Export" FontSize="11.5" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="1"
+                    Classes="btn"
+                    Height="30"
+                    Padding="10,0"
+                    Command="{Binding OpenSettingsCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ctrl:SvgIcon IconName="settings" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Text="Settings" FontSize="11.5" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </Grid>
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- ==================== AREA PERCAKAPAN UTAMA ==================== -->
+    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto,Auto">
+
+      <!-- Banner Peringatan Preflight -->
+      <Border Grid.Row="0"
+              IsVisible="{Binding $parent[Window].DataContext.ShowPreflightBanner}"
+              Background="{StaticResource AccentOrangeSoftBrush}"
+              BorderBrush="{StaticResource AccentOrangeBrush}"
+              BorderThickness="0,0,0,1"
+              Padding="14,8">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <ctrl:SvgIcon IconName="alert" Width="16" Height="16" Foreground="{StaticResource AccentYellowBrush}" Margin="0,0,10,0" />
+          <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+            <TextBlock Text="{Binding $parent[Window].DataContext.PreflightBannerHeadline}"
+                       FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentYellowBrush}" />
+            <TextBlock Text="{Binding $parent[Window].DataContext.PreflightBannerMessage}"
+                       FontSize="11" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+          <Button Grid.Column="2" Classes="btn btn-warning" Height="28" Content="Open Setup"
+                  Command="{Binding $parent[Window].DataContext.OpenSetupModalCommand}" />
+        </Grid>
+      </Border>
+
+      <!-- Header Sesi Aktif + Info Git Branch & Instructions -->
+      <Border Grid.Row="1"
+              Background="{StaticResource BgPanelBrush}"
+              BorderBrush="{StaticResource BorderSubtleBrush}"
+              BorderThickness="0,0,0,1"
+              Padding="14,7">
+        <StackPanel Spacing="6">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding !IsRenamingTitle}">
+              <ctrl:SvgIcon IconName="chat" Width="14" Height="14" Foreground="{StaticResource AccentBlueBrush}" />
+              <TextBlock Text="{Binding SessionTitle}" FontSize="13" FontWeight="SemiBold"
+                         Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+              <Button Classes="btn" Height="23" Padding="7,0" FontSize="10.5" Content="Rename"
+                      Command="{Binding BeginRenameTitleCommand}" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding IsRenamingTitle}">
+              <TextBox Text="{Binding EditableTitle, Mode=TwoWay}" Width="280" MinHeight="26" FontSize="12" KeyDown="OnRenameBoxKeyDown" />
+              <Button Classes="btn btn-primary" Height="26" Content="Save" Command="{Binding CommitRenameTitleCommand}" />
+              <Button Classes="btn" Height="26" Content="Cancel" Command="{Binding CancelRenameTitleCommand}" />
+            </StackPanel>
+
+            <!-- Info Project Aktif (Git Branch, Instructions Preview, Explorer, Terminal) -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding HasActiveProject}">
+              <Border Classes="gh-subcard" Padding="7,3" IsVisible="{Binding HasGitBranch}">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <ctrl:SvgIcon IconName="git-branch" Width="12" Height="12" Foreground="{StaticResource AccentPurpleBrush}" />
+                  <TextBlock Text="{Binding ActiveGitBranch}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                </StackPanel>
+              </Border>
+              <Button Classes="btn" Height="24" Padding="8,0" FontSize="11"
+                      IsVisible="{Binding HasActiveInstructions}"
+                      Command="{Binding ToggleInstructionsPopupCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <ctrl:SvgIcon IconName="file" Width="12" Height="12" Foreground="{StaticResource AccentGreenBrush}" />
+                  <TextBlock Text="{Binding ActiveInstructionsFileName}" FontSize="11" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Classes="btn" Height="24" Padding="8,0" FontSize="11"
+                      ToolTip.Tip="Open project folder in Explorer"
+                      Command="{Binding OpenActiveProjectInExplorerCommand}">
+                <ctrl:SvgIcon IconName="external-link" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+              </Button>
+              <Button Classes="btn" Height="24" Padding="8,0" FontSize="11"
+                      ToolTip.Tip="Open terminal here"
+                      Command="{Binding OpenActiveProjectInTerminalCommand}">
+                <ctrl:SvgIcon IconName="terminal" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+              </Button>
+            </StackPanel>
+          </Grid>
+
+          <!-- Preview Instruksi Project (collapsible) -->
+          <Border Classes="gh-subcard" IsVisible="{Binding IsInstructionsPopupOpen}" MaxHeight="180" Padding="10">
+            <ScrollViewer>
+              <SelectableTextBlock Text="{Binding ActiveInstructionsPreview}" FontSize="11" LineHeight="17"
+                                   TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+            </ScrollViewer>
+          </Border>
+
+          <!-- Plan Bar dari event ACP 'plan' -->
+          <Border Classes="gh-subcard" IsVisible="{Binding HasActivePlan}" Padding="8,5">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <ctrl:SvgIcon IconName="activity" Width="13" Height="13" Foreground="{StaticResource AccentPurpleBrush}" />
+              <TextBlock Text="{Binding ActivePlanSummary}" FontSize="11"
+                         Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <!-- Daftar Pesan Percakapan -->
+      <Grid Grid.Row="2" Background="{StaticResource BgBaseBrush}">
+        <StackPanel IsVisible="{Binding !HasMessages}"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Center"
+                    Spacing="10"
+                    MaxWidth="520">
+          <Border Width="52" Height="52" CornerRadius="12"
+                  HorizontalAlignment="Center"
+                  Background="{StaticResource BgPanelBrush}"
+                  BorderBrush="{StaticResource BorderMainBrush}"
+                  BorderThickness="1">
+            <ctrl:SvgIcon IconName="bot" Width="26" Height="26" Foreground="{StaticResource AccentBlueBrush}" />
+          </Border>
+          <TextBlock Text="GitHub Copilot CLI — Zero Terminal Mode"
+                     FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}" />
+          <TextBlock Text="Pick a project or start a general chat below, drag &amp; drop files, images, or folders, switch local permissions, and run / commands directly."
+                     FontSize="12" LineHeight="19" TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+        </StackPanel>
+
+        <ScrollViewer x:Name="MessagesScroller" IsVisible="{Binding HasMessages}" Padding="18,14">
+          <ItemsControl ItemsSource="{Binding Messages}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Background="{Binding Role, Converter={x:Static conv:StatusConverters.ChatRoleCardBrush}}"
+                        BorderBrush="{StaticResource BorderMainBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="14,12"
+                        Margin="0,0,0,12">
+                  <StackPanel Spacing="9">
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                      <!-- Avatar GitHub profil asli untuk YOU / Ikon GitHub untuk COPILOT -->
+                      <Border Grid.Column="0"
+                              Width="20" Height="20" CornerRadius="10" ClipToBounds="True"
+                              IsVisible="{Binding IsUser}"
+                              Background="{StaticResource BgDarkerBrush}"
+                              BorderBrush="{StaticResource AccentBlueBrush}"
+                              BorderThickness="1"
+                              Margin="0,0,7,0">
+                        <Panel>
+                          <Image Source="{Binding $parent[UserControl].DataContext.UserAvatarBitmap}"
+                                 Stretch="UniformToFill"
+                                 IsVisible="{Binding $parent[UserControl].DataContext.HasUserAvatar}" />
+                          <ctrl:SvgIcon IconName="user" Width="11" Height="11"
+                                        Foreground="{StaticResource AccentBlueBrush}"
+                                        IsVisible="{Binding !$parent[UserControl].DataContext.HasUserAvatar}" />
+                        </Panel>
+                      </Border>
+
+                      <Border Grid.Column="0"
+                              Width="20" Height="20" CornerRadius="10"
+                              IsVisible="{Binding IsAssistant}"
+                              Background="{StaticResource BgDarkerBrush}"
+                              BorderBrush="{StaticResource AccentPurpleBrush}"
+                              BorderThickness="1"
+                              Margin="0,0,7,0">
+                        <ctrl:SvgIcon IconName="github" Width="12" Height="12" Foreground="{StaticResource AccentPurpleBrush}" />
+                      </Border>
+
+                      <Border Grid.Column="1"
+                              Background="{Binding Role, Converter={x:Static conv:StatusConverters.ChatRoleBadgeBrush}}"
+                              CornerRadius="3" Padding="6,2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Role, Converter={x:Static conv:StatusConverters.ChatRoleLabel}}"
+                                   FontSize="10" FontWeight="Bold" Foreground="{StaticResource BgDarkerBrush}" />
+                      </Border>
+                      <TextBlock Grid.Column="2" Text="Streaming..." IsVisible="{Binding IsStreaming}"
+                                 Margin="8,0,0,0" FontSize="11" VerticalAlignment="Center" Foreground="{StaticResource AccentBlueBrush}" />
+                      <TextBlock Grid.Column="3" Text="{Binding FormattedTime}" FontSize="10.5"
+                                 VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" />
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding AttachedFiles}" IsVisible="{Binding HasAttachedFiles}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Background="{StaticResource BgDarkerBrush}" BorderBrush="{StaticResource BorderMainBrush}"
+                                  BorderThickness="1" CornerRadius="4" Padding="7,3" Margin="0,0,6,4">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                              <ctrl:SvgIcon IconName="file" Width="11" Height="11" Foreground="{StaticResource AccentBlueBrush}" />
+                              <TextBlock Text="{Binding}" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Border Classes="gh-subcard" IsVisible="{Binding HasThinking}" Padding="8,6">
+                      <StackPanel Spacing="6">
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Left" Cursor="Hand"
+                                Command="{Binding ToggleThinkingCommand}">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ctrl:SvgIcon IconName="sparkles" Width="12" Height="12" Foreground="{StaticResource AccentPurpleBrush}" />
+                            <TextBlock Text="Reasoning Trace (click to toggle)" FontSize="11" Foreground="{StaticResource AccentPurpleBrush}" />
+                          </StackPanel>
+                        </Button>
+                        <SelectableTextBlock Text="{Binding Thinking}" IsVisible="{Binding IsThinkingExpanded}"
+                                             TextWrapping="Wrap" FontSize="11.5" LineHeight="18" Foreground="{StaticResource TextSecondaryBrush}" />
+                      </StackPanel>
+                    </Border>
+
+                    <ItemsControl ItemsSource="{Binding ToolEvents}" IsVisible="{Binding HasToolEvents}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Classes="gh-subcard" Margin="0,0,0,6" Padding="9,7">
+                            <StackPanel Spacing="5">
+                              <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                <ctrl:SvgIcon IconName="wrench" Width="12" Height="12" Margin="0,0,7,0"
+                                              Foreground="{Binding Status, Converter={x:Static conv:StatusConverters.ToolStatusBrush}}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="2" Text="{Binding Status}" FontSize="10.5" Margin="8,0"
+                                           Foreground="{Binding Status, Converter={x:Static conv:StatusConverters.ToolStatusBrush}}" />
+                                <Button Grid.Column="3" Classes="btn" Height="22" Padding="6,0" FontSize="10" Content="Details"
+                                        IsVisible="{Binding HasDetails}" Command="{Binding ToggleExpandedCommand}" />
+                              </Grid>
+                              <StackPanel IsVisible="{Binding IsExpanded}" Spacing="4" Margin="0,4,0,0">
+                                <SelectableTextBlock Text="{Binding InputSummary}"
+                                                     IsVisible="{Binding InputSummary, Converter={x:Static conv:StatusConverters.NonEmptyStringToBool}}"
+                                                     FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <SelectableTextBlock Text="{Binding OutputSummary}"
+                                                     IsVisible="{Binding OutputSummary, Converter={x:Static conv:StatusConverters.NonEmptyStringToBool}}"
+                                                     FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource AccentGreenBrush}" />
+                              </StackPanel>
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <ctrl:MarkdownBlockViewer MarkdownText="{Binding Content}" IsStreaming="{Binding IsStreaming}" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Backdrop transparan untuk menutup popover saat klik di luar menu -->
+        <Border Background="Transparent"
+                ZIndex="15"
+                IsVisible="{Binding HasAnyComposerPopoverOpen}"
+                PointerPressed="OnPopoverBackdropPointerPressed" />
+
+        <!-- Floating Popovers Overlay (tidak mendorong layout chat dan tanpa ruang kosong) -->
+        <Grid VerticalAlignment="Bottom" Margin="16,0,16,8" ZIndex="20">
+
+          <!-- Popover 1: Slash Commands '/' -->
+          <Border Classes="gh-card" IsVisible="{Binding IsSlashPopupOpen}" MaxHeight="190" Padding="8">
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding FilteredSlashCommands}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left" Padding="8,5" Cursor="Hand"
+                            Command="{Binding $parent[UserControl].DataContext.ApplySlashCommandCommand}"
+                            CommandParameter="{Binding}">
+                      <Grid ColumnDefinitions="130,*">
+                        <TextBlock Text="{Binding SlashName}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+                        <TextBlock Grid.Column="1" Text="{Binding Description}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Border>
+
+          <!-- Popover 2: Project Selector (Projects / New Project / No Project) -->
+          <Border Classes="gh-card"
+                  IsVisible="{Binding IsProjectMenuOpen}"
+                  HorizontalAlignment="Left"
+                  Width="290"
+                  Padding="8">
+            <StackPanel Spacing="4">
+              <TextBlock Text="Select Project" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" Margin="6,2,0,4" />
+              <ScrollViewer MaxHeight="200">
+                <ItemsControl ItemsSource="{Binding Projects}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Button Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Left" Padding="8,6" Cursor="Hand"
+                              Command="{Binding $parent[UserControl].DataContext.SelectProjectCommand}"
+                              CommandParameter="{Binding}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                          <ctrl:SvgIcon IconName="folder" Width="13" Height="13" Margin="0,0,8,0" Foreground="{StaticResource AccentBlueBrush}" />
+                          <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+
+              <Border Height="1" Background="{StaticResource BorderSubtleBrush}" Margin="0,2" />
+
+              <Button Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left" Padding="8,6" Cursor="Hand"
+                      Command="{Binding BrowseNewProjectCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ctrl:SvgIcon IconName="folder-code" Width="13" Height="13" Foreground="{StaticResource AccentGreenBrush}" />
+                  <TextBlock Text="New Project" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
+                </StackPanel>
+              </Button>
+
+              <Button Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left" Padding="8,6" Cursor="Hand"
+                      Command="{Binding SelectNoProjectCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ctrl:SvgIcon IconName="x" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                  <TextBlock Text="No Project" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
+
+          <!-- Popover 3: Menu Lampiran '+' (Files, Images, Folder, Slash Commands) -->
+          <Border Classes="gh-card"
+                  IsVisible="{Binding IsAttachMenuOpen}"
+                  HorizontalAlignment="Left"
+                  Width="280"
+                  Padding="8">
+            <StackPanel Spacing="3">
+              <TextBlock Text="Add Context to Prompt" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" Margin="6,2,0,4" />
+
+              <Button Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left" Padding="8,6" Cursor="Hand"
+                      Command="{Binding AttachFilesCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ctrl:SvgIcon IconName="file" Width="14" Height="14" Foreground="{StaticResource AccentBlueBrush}" />
+                  <StackPanel>
+                    <TextBlock Text="Files (Code / Text)" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="Attach source or text files" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" />
+                  </StackPanel>
+                </StackPanel>
+              </Button>
+
+              <Button Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left" Padding="8,6" Cursor="Hand"
+                      Command="{Binding AttachImagesCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ctrl:SvgIcon IconName="sparkles" Width="14" Height="14" Foreground="{StaticResource AccentPurpleBrush}" />
+                  <StackPanel>
+                    <TextBlock Text="Images (PNG / JPG / WebP)" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="Send multimodal image blocks via ACP" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" />
+                  </StackPanel>
+                </StackPanel>
+              </Button>
+
+              <Button Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left" Padding="8,6" Cursor="Hand"
+                      Command="{Binding AttachFolderCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ctrl:SvgIcon IconName="folder" Width="14" Height="14" Foreground="{StaticResource AccentGreenBrush}" />
+                  <StackPanel>
+                    <TextBlock Text="Folder (--add-dir)" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="Grant directory access &amp; attach listing" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" />
+                  </StackPanel>
+                </StackPanel>
+              </Button>
+
+              <Button Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left" Padding="8,6" Cursor="Hand"
+                      Command="{Binding OpenSlashFromAttachMenuCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ctrl:SvgIcon IconName="command" Width="14" Height="14" Foreground="{StaticResource AccentYellowBrush}" />
+                  <StackPanel>
+                    <TextBlock Text="Slash Commands (/)" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="Run /plan, /review, /usage, etc." FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" />
+                  </StackPanel>
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
+
+          <!-- Popover 4: Local Permissions (Request Review / Auto / Turbo) -->
+          <Border Classes="gh-card"
+                  IsVisible="{Binding IsPermissionsMenuOpen}"
+                  HorizontalAlignment="Right"
+                  Width="380"
+                  Padding="10">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Local Permissions" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="4,0,0,2" />
+
+              <ItemsControl ItemsSource="{Binding PermissionOptions}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch" Padding="8,7" Cursor="Hand"
+                            Command="{Binding $parent[UserControl].DataContext.SelectPermissionPolicyCommand}"
+                            CommandParameter="{Binding PolicyName}">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <ctrl:SvgIcon IconName="{Binding IconName}" Width="15" Height="15" Margin="0,2,10,0"
+                                      VerticalAlignment="Top" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <StackPanel Grid.Column="1" Spacing="2">
+                          <StackPanel Orientation="Horizontal" Spacing="7">
+                            <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                            <Border IsVisible="{Binding IsFromSettings}"
+                                    Background="{StaticResource BgHoverBrush}"
+                                    BorderBrush="{StaticResource BorderMainBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="7,1">
+                              <TextBlock Text="From settings" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                            </Border>
+                          </StackPanel>
+                          <TextBlock Text="{Binding Description}" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}" />
+                        </StackPanel>
+                        <ctrl:SvgIcon Grid.Column="2" IconName="check" Width="14" Height="14"
+                                      IsVisible="{Binding IsSelected}"
+                                      Margin="8,0,0,0"
+                                      Foreground="{StaticResource AccentBlueBrush}" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!-- Popover 5: Credits / Usage Card (Gaya VS Code) -->
+          <Border Classes="gh-card"
+                  IsVisible="{Binding IsUsagePopoverOpen}"
+                  HorizontalAlignment="Right"
+                  Width="340"
+                  Padding="14">
+            <StackPanel Spacing="10">
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                <TextBlock Text="{Binding UsageInfo.PlanLabel}" FontSize="13.5" FontWeight="Bold"
+                           Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="btn btn-primary" Height="26" Padding="9,0" FontSize="11"
+                        Content="Billing" Command="{Binding OpenCopilotBillingCommand}" />
+                <Button Grid.Column="2" Classes="btn" Height="26" Width="28" Padding="0"
+                        IsEnabled="{Binding !IsRefreshingUsage}"
+                        ToolTip.Tip="Refresh Copilot usage"
+                        Command="{Binding RefreshUsageCommand}">
+                  <ctrl:SvgIcon IconName="refresh" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                </Button>
+              </Grid>
+
+              <Border Height="1" Background="{StaticResource BorderSubtleBrush}" />
+
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Credits" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                  <TextBlock Grid.Column="1" Text="{Binding UsageInfo.ResetLabel}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                </Grid>
+
+                <TextBlock Text="{Binding UsageInfo.CreditsSummary}" FontSize="14" FontWeight="Bold"
+                           Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" />
+
+                <ProgressBar IsVisible="{Binding UsageInfo.HasQuotaBar}"
+                             Value="{Binding UsageInfo.CreditsProgressValue}"
+                             Minimum="0" Maximum="100" Height="6"
+                             Foreground="{StaticResource AccentBlueBrush}"
+                             Background="{StaticResource BgDarkerBrush}" />
+              </StackPanel>
+
+              <StackPanel Spacing="6" IsVisible="{Binding UsageInfo.HasInlineQuota}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Inline Suggestions" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                  <TextBlock Grid.Column="1" Text="{Binding UsageInfo.InlineSummary}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                </Grid>
+
+                <ProgressBar Value="{Binding UsageInfo.InlineProgressValue}"
+                             Minimum="0" Maximum="100" Height="5"
+                             Foreground="{StaticResource AccentGreenBrush}"
+                             Background="{StaticResource BgDarkerBrush}" />
+              </StackPanel>
+
+              <TextBlock Text="{Binding UsageInfo.SessionTokensSummary}"
+                         IsVisible="{Binding UsageInfo.SessionTokensSummary, Converter={x:Static conv:StatusConverters.NonEmptyStringToBool}}"
+                         FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+
+              <TextBlock Text="{Binding UsageInfo.FooterText}"
+                         FontSize="10.5" TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}" />
+            </StackPanel>
+          </Border>
+
+        </Grid>
+      </Grid>
+
+      <!-- Kartu Persetujuan Izin Tool Interaktif -->
+      <Border Grid.Row="3"
+              IsVisible="{Binding HasPendingPermissions}"
+              Background="{StaticResource BgPanelBrush}"
+              BorderBrush="{StaticResource AccentOrangeBrush}"
+              BorderThickness="0,1,0,0"
+              Padding="14,10">
+        <ItemsControl ItemsSource="{Binding PendingPermissions}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Background="{StaticResource BgDarkerBrush}" BorderBrush="{StaticResource AccentOrangeBrush}"
+                      BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,6">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <ctrl:SvgIcon IconName="shield-alert" Width="16" Height="16" Foreground="{StaticResource AccentYellowBrush}" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Grid.Column="2" Text="{Binding Kind}" FontSize="11" Foreground="{StaticResource AccentYellowBrush}" />
+                  </Grid>
+                  <SelectableTextBlock Text="{Binding InputSummary}" IsVisible="{Binding HasInputSummary}"
+                                       FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+                  <TextBlock Text="{Binding LocationsSummary}" IsVisible="{Binding HasLocations}"
+                             FontSize="11" Foreground="{StaticResource AccentBlueBrush}" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="btn btn-success" Content="Allow Once" Command="{Binding AllowOnceCommand}" />
+                    <Button Classes="btn btn-primary" Content="Allow for Session" Command="{Binding AllowSessionCommand}" />
+                    <Button Classes="btn btn-danger" Content="Deny" Command="{Binding DenyCommand}" />
+                    <Button Classes="btn" Content="Cancel" Command="{Binding CancelCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+
+      <!-- ==================== MODERN COMPACT COMPOSER ==================== -->
+      <Border Grid.Row="4" Background="{StaticResource BgBaseBrush}" Padding="16,6,16,14">
+        <Border x:Name="ComposerDropCard"
+                DragDrop.AllowDrop="True"
+                Background="{StaticResource BgPanelBrush}"
+                BorderBrush="{StaticResource BorderMainBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="10,8">
+          <StackPanel Spacing="6">
+
+              <!-- Bar Atas Composer: Project Selector Pill + Chip Lampiran + Indikator DragOver -->
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Button Classes="btn"
+                        Height="25"
+                        Padding="8,0"
+                        CornerRadius="6"
+                        Command="{Binding ToggleProjectMenuCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctrl:SvgIcon IconName="folder" Width="12" Height="12" Foreground="{StaticResource AccentBlueBrush}" />
+                    <TextBlock Text="{Binding ActiveProjectLabel}" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="▾" FontSize="10" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+
+                <TextBlock Grid.Column="2"
+                           Text="Drop files, images, or folders here"
+                           IsVisible="{Binding IsDragOver}"
+                           FontSize="11"
+                           VerticalAlignment="Center"
+                           Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+
+              <!-- Chip Lampiran (File / Image / Folder) -->
+              <ItemsControl ItemsSource="{Binding AttachedItems}" IsVisible="{Binding HasAttachedItems}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Background="{StaticResource BgDarkerBrush}" BorderBrush="{StaticResource BorderMainBrush}"
+                            BorderThickness="1" CornerRadius="5" Padding="7,3" Margin="0,0,6,2">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ctrl:SvgIcon IconName="{Binding IconName}" Width="11" Height="11" Foreground="{StaticResource AccentBlueBrush}" />
+                        <TextBlock Text="{Binding BadgeText}" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource AccentPurpleBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding DisplayName}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" MaxWidth="220" TextTrimming="CharacterEllipsis" />
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand"
+                                ToolTip.Tip="Remove attachment"
+                                Command="{Binding $parent[UserControl].DataContext.RemoveAttachedItemCommand}"
+                                CommandParameter="{Binding}">
+                          <ctrl:SvgIcon IconName="x" Width="11" Height="11" Foreground="{StaticResource TextMutedBrush}" />
+                        </Button>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <!-- Kotak Text Kompak 1-Baris Auto-Grow (Enter = Kirim, Shift+Enter = Baris Baru / Auto-List) -->
+              <TextBox x:Name="PromptInputBox"
+                       Text="{Binding PromptText, Mode=TwoWay}"
+                       PlaceholderText="Ask anything, / for commands, or drop files/images/folders..."
+                       AcceptsReturn="True"
+                       TextWrapping="Wrap"
+                       MinHeight="34"
+                       MaxHeight="180"
+                       BorderThickness="0"
+                       Background="Transparent"
+                       Padding="4,6"
+                       VerticalContentAlignment="Top" />
+
+              <!-- Toolbar Bawah Composer: (+) Model Effort  |  Local Permissions, Usage, Send/Stop -->
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button Classes="btn"
+                          Width="28"
+                          Height="28"
+                          Padding="0"
+                          CornerRadius="14"
+                          ToolTip.Tip="Add Files, Images, Folders, or / Commands"
+                          Command="{Binding ToggleAttachMenuCommand}">
+                    <ctrl:SvgIcon IconName="plus" Width="14" Height="14" Foreground="{StaticResource TextPrimaryBrush}" />
+                  </Button>
+
+                  <ComboBox ItemsSource="{Binding AvailableModels}"
+                            SelectedItem="{Binding SelectedModel, Mode=TwoWay}"
+                            MinWidth="135"
+                            MinHeight="26"
+                            Height="26"
+                            FontSize="11"
+                            Padding="8,2"
+                            BorderThickness="0"
+                            Background="Transparent">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Converter={x:Static conv:StatusConverters.ModelDisplayName}}" FontSize="11" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+
+                  <ComboBox ItemsSource="{Binding EffortLevels}"
+                            SelectedItem="{Binding SelectedEffort, Mode=TwoWay}"
+                            Width="96"
+                            MinHeight="26"
+                            Height="26"
+                            FontSize="11"
+                            Padding="8,2"
+                            BorderThickness="0"
+                            Background="Transparent" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <!-- Local Permissions Pill (Request Review / Auto / Turbo) -->
+                  <Button Classes="btn"
+                          Height="28"
+                          Padding="10,0"
+                          CornerRadius="14"
+                          Command="{Binding TogglePermissionsMenuCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <ctrl:SvgIcon IconName="{Binding ActivePermissionIcon}" Width="12" Height="12" Foreground="{StaticResource AccentBlueBrush}" />
+                      <TextBlock Text="{Binding ActivePermissionLabel}" FontSize="11" VerticalAlignment="Center" />
+                      <TextBlock Text="▾" FontSize="10" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+
+                  <!-- Usage / Credits Pill -->
+                  <Button Classes="btn"
+                          Height="28"
+                          Padding="10,0"
+                          CornerRadius="14"
+                          Command="{Binding ToggleUsagePopoverCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <ctrl:SvgIcon IconName="activity" Width="12" Height="12" Foreground="{StaticResource AccentGreenBrush}" />
+                      <TextBlock Text="{Binding UsageBadgeText}" FontSize="11" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+
+                  <!-- Tombol Send / Stop -->
+                  <Button Classes="btn btn-primary"
+                          IsVisible="{Binding !IsGenerating}"
+                          Width="34"
+                          Height="28"
+                          Padding="0"
+                          CornerRadius="14"
+                          ToolTip.Tip="Send (Enter)"
+                          Command="{Binding SendPromptCommand}">
+                    <ctrl:SvgIcon IconName="send" Width="13" Height="13" Foreground="{StaticResource TextPrimaryBrush}" />
+                  </Button>
+
+                  <Button Classes="btn btn-danger"
+                          IsVisible="{Binding IsGenerating}"
+                          Width="34"
+                          Height="28"
+                          Padding="0"
+                          CornerRadius="14"
+                          ToolTip.Tip="Stop generation"
+                          Command="{Binding StopGenerationCommand}">
+                    <ctrl:SvgIcon IconName="stop" Width="13" Height="13" Foreground="{StaticResource AccentRedBrush}" />
+                  </Button>
+                </StackPanel>
+              </Grid>
+
+          </StackPanel>
+        </Border>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

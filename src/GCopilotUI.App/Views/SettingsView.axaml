@@ -1,0 +1,97 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:GCopilotUI.App.Controls"
+             x:Class="GCopilotUI.App.Views.SettingsView">
+
+  <ScrollViewer Padding="18">
+    <StackPanel Spacing="14" MaxWidth="920" HorizontalAlignment="Left">
+
+      <!-- Pengaturan Keamanan & ACP -->
+      <Border Classes="gh-card">
+        <StackPanel Spacing="12">
+          <TextBlock Text="Agent Safety &amp; ACP Defaults" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+
+          <Grid ColumnDefinitions="260,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="12">
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Tool Approval Policy" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+            <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding ApprovalPolicies}" SelectedItem="{Binding ApprovalPolicy, Mode=TwoWay}" Width="240" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="ACP Transport Mode" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+              <ComboBox ItemsSource="{Binding TransportModes}" SelectedItem="{Binding TransportMode, Mode=TwoWay}" Width="140" />
+              <TextBox Text="{Binding TcpPortText, Mode=TwoWay}" Width="92" IsVisible="{Binding IsTcpTransport}" PlaceholderText="Port" />
+            </StackPanel>
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="Default Model (optional)" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding DefaultModel, Mode=TwoWay}" Width="280" HorizontalAlignment="Left" PlaceholderText="Leave empty for CLI default" />
+
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="Default Reasoning Effort" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+            <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding ReasoningEfforts}" SelectedItem="{Binding DefaultReasoningEffort, Mode=TwoWay}" Width="160" />
+
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="Startup Behavior" VerticalAlignment="Top" Margin="0,4,0,0" Foreground="{StaticResource TextSecondaryBrush}" />
+            <StackPanel Grid.Row="4" Grid.Column="1" Spacing="6">
+              <CheckBox IsChecked="{Binding ShowSetupModalOnStartup, Mode=TwoWay}"
+                        Content="Show guided setup checklist modal on startup if CLI is missing or signed out" />
+              <CheckBox IsChecked="{Binding AutoStartEngineWhenReady, Mode=TwoWay}"
+                        Content="Auto-start Copilot CLI ACP engine when startup preflight passes" />
+            </StackPanel>
+          </Grid>
+
+          <Button Classes="btn btn-primary" HorizontalAlignment="Left" Content="Save Settings" Command="{Binding SaveSettingsCommand}" />
+        </StackPanel>
+      </Border>
+
+      <!-- Lokasi Portable Data -->
+      <Border Classes="gh-card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="Portable Storage (Zero Registry / Zero %AppData%)" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+
+          <Border Classes="gh-subcard" Padding="10">
+            <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto" RowSpacing="6">
+              <TextBlock Grid.Row="0" Grid.Column="0" Text="Data Directory" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+              <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DataDirectoryPath}" FontSize="11.5" Foreground="{StaticResource TextPrimaryBrush}" />
+
+              <TextBlock Grid.Row="1" Grid.Column="0" Text="COPILOT_HOME" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+              <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CopilotHomeDirectoryPath}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+            </Grid>
+          </Border>
+
+          <Button Classes="btn" HorizontalAlignment="Left" Command="{Binding OpenDataFolderCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctrl:SvgIcon IconName="folder" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+              <TextBlock Text="Open data/ in Explorer" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Border>
+
+      <!-- Update & About -->
+      <Border Classes="gh-card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="Updates &amp; Application Info" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+          <TextBlock Text="{Binding UpdateStatusMessage}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="btn" IsEnabled="{Binding !IsCheckingUpdate}" Command="{Binding CheckForUpdatesCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ctrl:SvgIcon IconName="refresh" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Text="Check for Updates" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <Button Classes="btn btn-primary"
+                    IsVisible="{Binding HasReleaseUrl}"
+                    Content="Open Release Page"
+                    Command="{Binding OpenReleasePageCommand}" />
+
+            <Button Classes="btn" Command="{Binding OpenAboutCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ctrl:SvgIcon IconName="info" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+                <TextBlock Text="About GCopilotUI" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to **GCopilotUI** will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-14
+Initial portable Windows release for terminal-free GitHub Copilot CLI via ACP.
+
+### Added
+- Portable single-file Windows desktop application (`win-x64`) built on `.NET 10` and `Avalonia UI 12.2.1` (zero WebView2 / Electron).
+- Zed.dev-inspired dark desktop shell strictly using the **GitHub Dark** palette, embedded `IoskeleyMono` typography, 41 embedded Hugeicons SVGs (`SvgIcon`), custom frameless titlebar with quick workspace switcher and status badges, custom dark modals (zero OS `MessageBox`), in-app toast overlay, collapsible Live Logs drawer, and monitor-validated `data/window-state.json` persistence.
+- Asynchronous **Startup Preflight Check** (`StartupPreflightService`) inspecting `copilot.exe` availability, authentication status (`OAuth`, `PAT`, `BYOK`), and PowerShell 7 (`pwsh`) on launch with `SetupChecklistModal` and a dismissible `Chat` status banner.
+- Zero-terminal binary manager (`CopilotBinaryService`) detecting portable `data/bin/copilot.exe`, custom user paths, and system PATH/WinGet/npm installations, plus 1-click portable install/update from `github/copilot-cli` releases with `SHA256SUMS.txt` verification.
+- Zero-terminal authentication (`CopilotAuthService`) supporting headless GitHub OAuth Device Flow (`DeviceLoginModal`), Fine-Grained PAT (`GH_TOKEN`), and BYOK provider configuration (`COPILOT_PROVIDER_*`).
+- Full JSON-RPC 2.0 **Agent Client Protocol (ACP)** engine (`AcpClientService` & `AcpProtocolParser`) over `copilot --acp --stdio` (and optional TCP `--port` mode), supporting streaming chunks (`agent_message_chunk`, `agent_thought_chunk`), tool call cards, plan steps, dynamic `/` slash-command synchronization (`available_commands_update`), multimodal image attachments (`type: "image"`), `--add-dir` folder permissions, `session/cancel`, and interactive `session/request_permission` approvals.
+- Clean tabless desktop shell focused on **Chat**, paired with a unified **Settings & Configuration** modal (`General`, `MCP & Tools`, `Runtime & Auth`) from the sidebar, a titlebar **Live Logs** drawer toggle, an Antigravity-style collapsible sidebar (`Ctrl+B`) separating **Projects** from standalone **Chats**, an inline **Project Selector** with Git branch, Explorer, and **Open terminal here** actions, a tunnel-handled 1-line auto-grow composer (`Enter` send / `Shift+Enter` newline with Automatic Lists / Auto-Numbering), floating popovers for `+` attachments, **Local Permissions**, and VS Code-style **Credits & Usage** (hybrid real-time quota via `gh auth token` → `copilot_internal/user` with `Copilot Free` SKU support and automatic `/usage` fallback), plus locally cached GitHub profile avatars for `YOU` and non-blocking icon-only tooltips.
+- Deterministic `GCopilotUI.Core.Tests` xUnit suite (60 offline tests) and automated CI / GitHub Release workflows (`ci.yml`, `release.yml`, `build.bat`, `scripts/publish.ps1`).
+
+### Security
+- Encrypted all stored Fine-Grained PAT (`GH_TOKEN`) and BYOK (`COPILOT_PROVIDER_*`) credentials locally at rest in `data/secrets.dat` using **Windows DPAPI (`CurrentUser` scope)** via `DpapiSecretStore`, with zero Windows Registry or `%AppData%` storage.
+- Injected secrets exclusively via child-process environment variables (`COPILOT_HOME` isolation and `COPILOT_AUTO_UPDATE=false`), never via CLI arguments or `settings.json`.
+- Enforced automatic token/secret redaction via `SecretMasker` across the UI Live Logs drawer, ACP `stderr` capture, and daily `data/logs/` files, alongside a default **Ask Every Time** tool approval policy and `SHA256SUMS.txt` binary verification.

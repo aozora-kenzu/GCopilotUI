@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GCopilotUI.App/GCopilotUI.App.csproj" />
+    <Project Path="src/GCopilotUI.Core/GCopilotUI.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GCopilotUI.Core.Tests/GCopilotUI.Core.Tests.csproj" />
+  </Folder>
+</Solution>

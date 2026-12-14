@@ -1,0 +1,102 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:GCopilotUI.App.Controls"
+             xmlns:views="using:GCopilotUI.App.Views"
+             x:Class="GCopilotUI.App.Views.Modals.SettingsModal">
+  <Border Background="{StaticResource ModalBackdropBrush}">
+    <Border Width="980"
+            Height="680"
+            MaxWidth="1120"
+            MaxHeight="760"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Center"
+            Background="{StaticResource BgBaseBrush}"
+            BorderBrush="{StaticResource BorderMainBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            ClipToBounds="True">
+      <Grid RowDefinitions="46,*">
+
+        <!-- Header Modal -->
+        <Border Grid.Row="0"
+                Background="{StaticResource BgPanelBrush}"
+                BorderBrush="{StaticResource BorderMainBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="16,0">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <ctrl:SvgIcon IconName="settings" Width="15" Height="15" Foreground="{StaticResource AccentBlueBrush}" />
+              <TextBlock Text="Settings &amp; Configuration" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Classes="btn"
+                    Width="28"
+                    Height="28"
+                    Padding="0"
+                    ToolTip.Tip="Close"
+                    Command="{Binding CloseSettingsModalCommand}">
+              <ctrl:SvgIcon IconName="x" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+            </Button>
+          </Grid>
+        </Border>
+
+        <!-- Konten 2 Kolom: Sidebar Navigasi Kiri + Panel Konten -->
+        <Grid Grid.Row="1" ColumnDefinitions="210,*">
+          <Border Grid.Column="0"
+                  Background="{StaticResource BgPanelBrush}"
+                  BorderBrush="{StaticResource BorderMainBrush}"
+                  BorderThickness="0,0,1,0"
+                  Padding="10">
+            <StackPanel Spacing="4">
+              <Button Classes="zed-tab"
+                      Classes.active="{Binding IsGeneralSection}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left"
+                      Height="36"
+                      Command="{Binding SelectSettingsSectionCommand}"
+                      CommandParameter="General">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ctrl:SvgIcon IconName="sliders" Width="14" Height="14" Foreground="{StaticResource AccentBlueBrush}" />
+                  <TextBlock Text="General" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+
+              <Button Classes="zed-tab"
+                      Classes.active="{Binding IsMcpToolsSection}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left"
+                      Height="36"
+                      Command="{Binding SelectSettingsSectionCommand}"
+                      CommandParameter="McpTools">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ctrl:SvgIcon IconName="plug" Width="14" Height="14" Foreground="{StaticResource AccentPurpleBrush}" />
+                  <TextBlock Text="MCP &amp; Tools" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+
+              <Button Classes="zed-tab"
+                      Classes.active="{Binding IsRuntimeAuthSection}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left"
+                      Height="36"
+                      Command="{Binding SelectSettingsSectionCommand}"
+                      CommandParameter="RuntimeAuth">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ctrl:SvgIcon IconName="cpu" Width="14" Height="14" Foreground="{StaticResource AccentYellowBrush}" />
+                  <TextBlock Text="Runtime &amp; Auth" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
+
+          <Grid Grid.Column="1" Background="{StaticResource BgBaseBrush}">
+            <views:SettingsView DataContext="{Binding Settings}" IsVisible="{Binding $parent[Window].DataContext.IsGeneralSection}" />
+            <views:McpToolsView DataContext="{Binding McpTools}" IsVisible="{Binding $parent[Window].DataContext.IsMcpToolsSection}" />
+            <views:RuntimeAuthView DataContext="{Binding RuntimeAuth}" IsVisible="{Binding $parent[Window].DataContext.IsRuntimeAuthSection}" />
+          </Grid>
+        </Grid>
+
+      </Grid>
+    </Border>
+  </Border>
+</UserControl>
