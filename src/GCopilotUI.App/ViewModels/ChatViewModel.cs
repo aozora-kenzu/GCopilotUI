@@ -32,6 +32,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     private readonly Action _openSettingsTab;
     private readonly Action<string, string, ToastKind> _showToast;
     private readonly Func<string, string, string, Task<bool>> _confirmAsync;
+    private readonly Action<string, string, DesktopNotificationKind> _notifyDesktop;
 
     private readonly List<SlashCommandItemViewModel> _allSlashCommands = [];
     private ChatSessionRecord _currentSession = new();
@@ -102,7 +103,8 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         Action<ToolApprovalPolicy> syncSettingsApprovalPolicy,
         Action openSettingsTab,
         Action<string, string, ToastKind> showToast,
-        Func<string, string, string, Task<bool>> confirmAsync)
+        Func<string, string, string, Task<bool>> confirmAsync,
+        Action<string, string, DesktopNotificationKind> notifyDesktop)
     {
         _acpClient = acpClient;
         _sessionStore = sessionStore;
@@ -121,6 +123,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         _openSettingsTab = openSettingsTab;
         _showToast = showToast;
         _confirmAsync = confirmAsync;
+        _notifyDesktop = notifyDesktop;
 
         SeedDefaultSlashCommands();
         SeedPermissionOptions();
@@ -1153,6 +1156,15 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
                 var parsed = CopilotUsageParser.Parse(assistantMsg.Content, settings.PreferredAuthMode);
                 ApplyUsageInfo(parsed);
             }
+
+            if (!result.WasCancelled)
+            {
+                var elapsed = ActivityTreeBuilder.FormatDuration(_turnStopwatch.Elapsed.TotalSeconds);
+                _notifyDesktop(
+                    "Copilot Finished",
+                    $"\"{SessionTitle}\" completed ({elapsed}).",
+                    DesktopNotificationKind.Completed);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -1173,6 +1185,8 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
             {
                 assistantMsg.AppendAssistantText($"\n\nError: {ex.Message}");
             }
+
+            _notifyDesktop("Copilot Error", ex.Message, DesktopNotificationKind.Error);
         }
         finally
         {
@@ -1310,6 +1324,11 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(HasPendingPermissions));
             ScrollToBottomRequested?.Invoke();
         });
+
+        _notifyDesktop(
+            "Approval Required",
+            $"Copilot wants to run: {card.Title}",
+            DesktopNotificationKind.ApprovalRequired);
 
         try
         {

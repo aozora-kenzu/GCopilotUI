@@ -18,6 +18,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly Action _onSettingsSaved;
     private readonly Action _openAboutModal;
     private readonly Action<string, string, ToastKind> _showToast;
+    private readonly Action _testNotification;
 
     [ObservableProperty] private ToolApprovalPolicy _approvalPolicy = ToolApprovalPolicy.AskEveryTime;
     [ObservableProperty] private AcpTransportMode _transportMode = AcpTransportMode.Stdio;
@@ -26,6 +27,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _defaultReasoningEffort = "medium";
     [ObservableProperty] private bool _showSetupModalOnStartup = true;
     [ObservableProperty] private bool _autoStartEngineWhenReady;
+    [ObservableProperty] private bool _enableDesktopNotifications = true;
+    [ObservableProperty] private bool _enableNotificationSound = true;
+    [ObservableProperty] private bool _notifyOnlyWhenUnfocused = true;
     [ObservableProperty] private bool _isCheckingUpdate;
     [ObservableProperty] private string _updateStatusMessage = $"Installed version: v{AppVersionInfo.CurrentVersion}";
     [ObservableProperty] private string _latestReleaseUrl = string.Empty;
@@ -38,7 +42,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         Action<ToolApprovalPolicy> applyApprovalPolicy,
         Action onSettingsSaved,
         Action openAboutModal,
-        Action<string, string, ToastKind> showToast)
+        Action<string, string, ToastKind> showToast,
+        Action testNotification)
     {
         _storage = storage;
         _updateService = updateService;
@@ -48,6 +53,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _onSettingsSaved = onSettingsSaved;
         _openAboutModal = openAboutModal;
         _showToast = showToast;
+        _testNotification = testNotification;
     }
 
     public IReadOnlyList<ToolApprovalPolicy> ApprovalPolicies { get; } =
@@ -86,6 +92,20 @@ public sealed partial class SettingsViewModel : ObservableObject
         DefaultReasoningEffort = string.IsNullOrWhiteSpace(s.DefaultReasoningEffort) ? "medium" : s.DefaultReasoningEffort;
         ShowSetupModalOnStartup = s.ShowSetupModalOnStartup;
         AutoStartEngineWhenReady = s.AutoStartEngineWhenReady;
+        EnableDesktopNotifications = s.EnableDesktopNotifications;
+        EnableNotificationSound = s.EnableNotificationSound;
+        NotifyOnlyWhenUnfocused = s.NotifyOnlyWhenUnfocused;
+    }
+
+    [RelayCommand]
+    private void TestNotification()
+    {
+        var s = _getSettings();
+        s.EnableDesktopNotifications = EnableDesktopNotifications;
+        s.EnableNotificationSound = EnableNotificationSound;
+        s.NotifyOnlyWhenUnfocused = NotifyOnlyWhenUnfocused;
+        _saveSettings(s);
+        _testNotification();
     }
 
     [RelayCommand]
@@ -103,6 +123,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.DefaultReasoningEffort = string.IsNullOrWhiteSpace(DefaultReasoningEffort) ? "medium" : DefaultReasoningEffort.Trim();
         s.ShowSetupModalOnStartup = ShowSetupModalOnStartup;
         s.AutoStartEngineWhenReady = AutoStartEngineWhenReady;
+        s.EnableDesktopNotifications = EnableDesktopNotifications;
+        s.EnableNotificationSound = EnableNotificationSound;
+        s.NotifyOnlyWhenUnfocused = NotifyOnlyWhenUnfocused;
 
         _saveSettings(s);
         _applyApprovalPolicy(s.ApprovalPolicy);

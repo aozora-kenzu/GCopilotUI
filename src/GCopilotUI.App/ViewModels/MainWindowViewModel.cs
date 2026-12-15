@@ -121,7 +121,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             },
             () => OpenSettingsModal("General"),
             ShowToast,
-            ConfirmAsync);
+            ConfirmAsync,
+            (title, message, kind) => NotifyDesktop?.Invoke(title, message, kind, false));
 
         McpTools = new McpToolsViewModel(
             _mcpConfigService,
@@ -150,7 +151,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
             policy => _acpClient.UpdateApprovalPolicy(policy),
             () => Chat.SyncFromSettings(),
             () => IsAboutModalOpen = true,
-            ShowToast);
+            ShowToast,
+            () => NotifyDesktop?.Invoke(
+                "Notification Test",
+                "Desktop popup, taskbar flash, and notification sound are working.",
+                DesktopNotificationKind.Completed,
+                true));
 
         _acpClient.StateChanged += OnAcpStateChanged;
         _logger.EntryAdded += OnLogEntryAdded;
@@ -175,12 +181,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public IReadOnlyList<string> LogLevelOptions { get; } = ["ALL", "INF", "WRN", "ERR", "DBG"];
 
+    public AppSettings CurrentSettings => _settings;
     public Func<string, Task>? CopyToClipboardAsync { get; set; }
     public Func<Task<string?>>? PickFolderDialogAsync { get; set; }
     public Func<Task<string?>>? BrowseExeDialogAsync { get; set; }
     public Func<Task<IReadOnlyList<string>>>? PickContextFilesDialogAsync { get; set; }
     public Func<Task<IReadOnlyList<string>>>? PickImageFilesDialogAsync { get; set; }
     public Func<string, string, string, Task<string?>>? SaveTextFileDialogAsync { get; set; }
+    public Action<string, string, DesktopNotificationKind, bool>? NotifyDesktop { get; set; }
 
     public string AppVersionDisplay => $"v{AppVersionInfo.CurrentVersion}";
     public string AboutSubtitleDisplay => $"v{AppVersionInfo.CurrentVersion} — Portable GitHub Copilot CLI Desktop GUI";

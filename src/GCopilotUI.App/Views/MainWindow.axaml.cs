@@ -5,6 +5,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using GCopilotUI.App.Services;
 using GCopilotUI.App.ViewModels;
 using GCopilotUI.Core.Models;
 using GCopilotUI.Core.Services;
@@ -15,6 +16,7 @@ public partial class MainWindow : Window
 {
     private readonly MainWindowViewModel _vm = null!;
     private readonly PortableStorageService _storage = null!;
+    private readonly WindowsNotificationService _desktopNotifications = new();
     private PixelPoint _lastNormalPosition;
     private Size _lastNormalSize = new(1320, 840);
     private bool _restoreMaximizedOnOpen;
@@ -141,6 +143,9 @@ public partial class MainWindow : Window
             await writer.WriteAsync(content);
             return file.Path.LocalPath;
         };
+
+        _vm.NotifyDesktop = (title, message, kind, forceTest) =>
+            _desktopNotifications.Notify(this, _vm.CurrentSettings, title, message, kind, forceTest);
     }
 
     private void ApplySavedWindowState()
@@ -274,6 +279,7 @@ public partial class MainWindow : Window
         }
 
         SaveCurrentWindowState();
+        _desktopNotifications.CloseActivePopup();
         e.Cancel = true;
         _isShuttingDown = true;
 

@@ -68,4 +68,9 @@ public sealed class AppSettings
 
     // Direktori tambahan yang diizinkan lewat --add-dir untuk Copilot CLI
     public List<string> AdditionalDirectories { get; set; } = [];
+
+    // Notifikasi desktop & suara gaya Antigravity (default: hanya aktif saat jendela di background / minimized)
+    public bool EnableDesktopNotifications { get; set; } = true;
+    public bool EnableNotificationSound { get; set; } = true;
+    public bool NotifyOnlyWhenUnfocused { get; set; } = true;
 }
