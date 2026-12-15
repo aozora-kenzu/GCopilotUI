@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Text;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -41,6 +42,8 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     private bool _isCapturingSilentUsage;
     private readonly StringBuilder _silentUsageBuffer = new();
     private DateTimeOffset _lastRealtimeQuotaFetchUtc = DateTimeOffset.MinValue;
+    private DispatcherTimer? _turnElapsedTimer;
+    private readonly Stopwatch _turnStopwatch = new();
 
     [ObservableProperty] private string _sessionTitle = "New Session";
     [ObservableProperty] private string _sessionSearchQuery = string.Empty;
@@ -413,6 +416,8 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         {
             _acpClient.PermissionHandler = null;
         }
+        _turnElapsedTimer?.Stop();
+        _turnElapsedTimer = null;
         CancelActiveTurn();
         UserAvatarBitmap?.Dispose();
         UserAvatarBitmap = null;
@@ -1079,6 +1084,18 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasMessages));
         ScrollToBottomRequested?.Invoke();
 
+        _turnElapsedTimer?.Stop();
+        _turnStopwatch.Restart();
+        _turnElapsedTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _turnElapsedTimer.Tick += (_, _) =>
+        {
+            if (_activeAssistantMessage is { } current)
+            {
+                current.WorkedDurationSeconds = _turnStopwatch.Elapsed.TotalSeconds;
+            }
+        };
+        _turnElapsedTimer.Start();
+
         var shouldPersist = true;
         try
         {
@@ -1159,6 +1176,10 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         }
         finally
         {
+            _turnElapsedTimer?.Stop();
+            _turnElapsedTimer = null;
+            _turnStopwatch.Stop();
+            assistantMsg.WorkedDurationSeconds = _turnStopwatch.Elapsed.TotalSeconds;
             assistantMsg.IsStreaming = false;
             _activeAssistantMessage = null;
             IsGenerating = false;

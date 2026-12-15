@@ -127,6 +127,7 @@ public sealed class SessionStoreService
                         Text = SecretMasker.Mask(b.Text),
                         ToolEvent = b.ToolEvent is null ? null : SanitizeToolEvent(b.ToolEvent)
                     }).ToList(),
+                    WorkedDurationSeconds = m.WorkedDurationSeconds,
                     IsError = m.IsError
                 }).ToList()
             };

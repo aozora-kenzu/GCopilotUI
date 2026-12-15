@@ -149,6 +149,29 @@ public sealed partial class ChatToolEventViewModel : ObservableObject
     public bool HasInputSummary => !string.IsNullOrWhiteSpace(InputSummary);
     public bool HasOutputSummary => !string.IsNullOrWhiteSpace(OutputSummary);
     public bool HasDetails => HasInputSummary || HasOutputSummary;
+    public string ActionVerb => ActivityTreeBuilder.ClassifyToolAction(Title, Kind).Verb;
+    public string ActionTarget => ActivityTreeBuilder.ClassifyToolAction(Title, Kind).Target;
+    public string ActionCategory => ActivityTreeBuilder.ClassifyToolAction(Title, Kind).Category;
+    public bool IsRunning => string.Equals(Status, "in_progress", StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(Status, "pending", StringComparison.OrdinalIgnoreCase);
+    public string ExpandChevron => IsExpanded ? "▾" : "›";
+
+    partial void OnTitleChanged(string value)
+    {
+        OnPropertyChanged(nameof(ActionVerb));
+        OnPropertyChanged(nameof(ActionTarget));
+        OnPropertyChanged(nameof(ActionCategory));
+    }
+
+    partial void OnKindChanged(string value)
+    {
+        OnPropertyChanged(nameof(ActionVerb));
+        OnPropertyChanged(nameof(ActionTarget));
+        OnPropertyChanged(nameof(ActionCategory));
+    }
+
+    partial void OnStatusChanged(string value) => OnPropertyChanged(nameof(IsRunning));
+    partial void OnIsExpandedChanged(bool value) => OnPropertyChanged(nameof(ExpandChevron));
 
     partial void OnInputSummaryChanged(string value)
     {
@@ -199,7 +222,45 @@ public sealed partial class ChatTimelineBlockViewModel : ObservableObject
     public ChatToolEventViewModel? ToolEvent { get; init; }
 }
 
-// Wrapper observable untuk satu gelembung pesan di ChatView (mendukung streaming real-time)
+// Level 2 pada Antigravity Activity Tree: kelompok aksi tool berurutan ("Explored files, ran command ▸")
+public sealed partial class ActivityGroupViewModel : ObservableObject
+{
+    [ObservableProperty] private string _summaryText = "Working...";
+    [ObservableProperty] private bool _isExpanded;
+
+    public ObservableCollection<ChatToolEventViewModel> Items { get; } = [];
+    public bool HasItems => Items.Count > 0;
+    public bool HasRunningItem => Items.Any(static i => i.IsRunning);
+    public string StepCountText => Items.Count == 1 ? "1 step" : $"{Items.Count} steps";
+    public string ChevronText => IsExpanded ? "▾" : "▸";
+
+    partial void OnIsExpandedChanged(bool value) => OnPropertyChanged(nameof(ChevronText));
+
+    [RelayCommand]
+    private void ToggleExpanded() => IsExpanded = !IsExpanded;
+
+    public void RefreshSummary()
+    {
+        SummaryText = ActivityTreeBuilder.BuildGroupSummary(Items.Select(static i => i.ActionCategory), Items.Count);
+        OnPropertyChanged(nameof(HasItems));
+        OnPropertyChanged(nameof(HasRunningItem));
+        OnPropertyChanged(nameof(StepCountText));
+    }
+}
+
+// Segmen kronologis ter-render pada giliran COPILOT: narasi Markdown di luar tree <-> grup tool yang bisa di-collapse
+public sealed partial class ChatDisplaySegmentViewModel : ObservableObject
+{
+    public bool IsText => ActivityGroup is null;
+    public bool IsActivityGroup => ActivityGroup is not null;
+
+    [ObservableProperty] private string _text = string.Empty;
+    [ObservableProperty] private bool _isStreaming;
+
+    public ActivityGroupViewModel? ActivityGroup { get; init; }
+}
+
+// Wrapper observable untuk satu gelembung pesan di ChatView (mendukung streaming real-time + Antigravity Activity Tree)
 public sealed partial class ChatMessageViewModel : ObservableObject
 {
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
@@ -211,10 +272,14 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     [ObservableProperty] private bool _isThinkingExpanded;
     [ObservableProperty] private bool _isStreaming;
     [ObservableProperty] private bool _isError;
+    [ObservableProperty] private double _workedDurationSeconds;
+    [ObservableProperty] private string _liveActivityLabel = "Thinking...";
 
     public ObservableCollection<string> AttachedFiles { get; } = [];
     public ObservableCollection<ChatToolEventViewModel> ToolEvents { get; } = [];
     public ObservableCollection<ChatTimelineBlockViewModel> TimelineBlocks { get; } = [];
+    public ObservableCollection<ActivityGroupViewModel> ActivityGroups { get; } = [];
+    public ObservableCollection<ChatDisplaySegmentViewModel> DisplaySegments { get; } = [];
 
     public string FormattedTime => Timestamp.ToLocalTime().ToString("HH:mm:ss");
     public bool IsUser => Role == ChatRole.User;
@@ -223,16 +288,28 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     public bool HasAttachedFiles => AttachedFiles.Count > 0;
     public bool HasToolEvents => ToolEvents.Count > 0;
     public bool HasTimelineBlocks => TimelineBlocks.Count > 0;
+    public bool HasActivityTree => IsAssistant && (ToolEvents.Count > 0 || IsStreaming);
+    public string ActivityHeaderText => IsStreaming
+        ? $"Working ({ActivityTreeBuilder.FormatDuration(WorkedDurationSeconds)}) · {LiveActivityLabel}"
+        : $"Worked for {ActivityTreeBuilder.FormatDuration(WorkedDurationSeconds)} · {ToolEvents.Count} {(ToolEvents.Count == 1 ? "step" : "steps")}";
 
     partial void OnThinkingChanged(string value) => OnPropertyChanged(nameof(HasThinking));
+    partial void OnWorkedDurationSecondsChanged(double value) => OnPropertyChanged(nameof(ActivityHeaderText));
+    partial void OnLiveActivityLabelChanged(string value) => OnPropertyChanged(nameof(ActivityHeaderText));
 
     partial void OnIsStreamingChanged(bool value)
     {
+        OnPropertyChanged(nameof(HasActivityTree));
+        OnPropertyChanged(nameof(ActivityHeaderText));
         if (!value)
         {
             foreach (var block in TimelineBlocks)
             {
                 block.IsStreaming = false;
+            }
+            foreach (var seg in DisplaySegments)
+            {
+                seg.IsStreaming = false;
             }
         }
     }
@@ -244,6 +321,8 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     {
         ToolEvents.Add(toolEvent);
         OnPropertyChanged(nameof(HasToolEvents));
+        OnPropertyChanged(nameof(HasActivityTree));
+        OnPropertyChanged(nameof(ActivityHeaderText));
     }
 
     public void AppendAssistantText(string? delta)
@@ -283,6 +362,28 @@ public sealed partial class ChatMessageViewModel : ObservableObject
                 OnPropertyChanged(nameof(HasTimelineBlocks));
             }
         }
+
+        if (DisplaySegments.Count > 0 && DisplaySegments[^1].IsText)
+        {
+            DisplaySegments[^1].Text += delta;
+        }
+        else
+        {
+            var normalizedStart = delta.TrimStart('\r', '\n');
+            if (!string.IsNullOrEmpty(normalizedStart))
+            {
+                DisplaySegments.Add(new ChatDisplaySegmentViewModel
+                {
+                    Text = normalizedStart,
+                    IsStreaming = IsStreaming
+                });
+            }
+        }
+
+        if (IsStreaming)
+        {
+            LiveActivityLabel = "Writing response...";
+        }
     }
 
     public void UpsertToolEvent(AcpToolCallInfo info)
@@ -298,6 +399,13 @@ public sealed partial class ChatMessageViewModel : ObservableObject
                 if (block.IsText && block.IsStreaming)
                 {
                     block.IsStreaming = false;
+                }
+            }
+            foreach (var seg in DisplaySegments)
+            {
+                if (seg.IsText && seg.IsStreaming)
+                {
+                    seg.IsStreaming = false;
                 }
             }
 
@@ -316,7 +424,9 @@ public sealed partial class ChatMessageViewModel : ObservableObject
                 Kind = ChatTimelineBlockKind.ToolCall,
                 ToolEvent = created
             });
+            LiveActivityLabel = $"{created.ActionVerb} {created.ActionTarget}";
             OnPropertyChanged(nameof(HasTimelineBlocks));
+            RebuildActivityTree();
         }
         else
         {
@@ -325,7 +435,81 @@ public sealed partial class ChatMessageViewModel : ObservableObject
             if (!string.IsNullOrWhiteSpace(info.Status)) existing.Status = info.Status;
             if (!string.IsNullOrWhiteSpace(info.InputSummary)) existing.InputSummary = info.InputSummary;
             if (!string.IsNullOrWhiteSpace(info.OutputSummary)) existing.OutputSummary = info.OutputSummary;
+            LiveActivityLabel = $"{existing.ActionVerb} {existing.ActionTarget}";
+            foreach (var group in ActivityGroups)
+            {
+                group.RefreshSummary();
+            }
         }
+    }
+
+    public void RebuildActivityTree()
+    {
+        var prevExpanded = DisplaySegments
+            .Where(static s => s.IsActivityGroup)
+            .Select(static s => s.ActivityGroup!.IsExpanded)
+            .ToList();
+
+        DisplaySegments.Clear();
+        ActivityGroups.Clear();
+
+        ActivityGroupViewModel? currentGroup = null;
+
+        foreach (var block in TimelineBlocks)
+        {
+            if (block.IsText)
+            {
+                var txt = block.Text?.TrimStart('\r', '\n');
+                if (string.IsNullOrWhiteSpace(txt))
+                {
+                    continue;
+                }
+
+                if (currentGroup is not null)
+                {
+                    currentGroup.RefreshSummary();
+                    ActivityGroups.Add(currentGroup);
+                    DisplaySegments.Add(new ChatDisplaySegmentViewModel { ActivityGroup = currentGroup });
+                    currentGroup = null;
+                }
+
+                if (DisplaySegments.Count > 0 && DisplaySegments[^1].IsText)
+                {
+                    DisplaySegments[^1].Text += "\n\n" + txt;
+                }
+                else
+                {
+                    DisplaySegments.Add(new ChatDisplaySegmentViewModel
+                    {
+                        Text = txt,
+                        IsStreaming = block.IsStreaming
+                    });
+                }
+            }
+            else if (block.IsToolCall && block.ToolEvent is not null)
+            {
+                if (currentGroup is null)
+                {
+                    var groupIdx = ActivityGroups.Count;
+                    currentGroup = new ActivityGroupViewModel
+                    {
+                        IsExpanded = groupIdx < prevExpanded.Count && prevExpanded[groupIdx]
+                    };
+                }
+
+                currentGroup.Items.Add(block.ToolEvent);
+            }
+        }
+
+        if (currentGroup is not null)
+        {
+            currentGroup.RefreshSummary();
+            ActivityGroups.Add(currentGroup);
+            DisplaySegments.Add(new ChatDisplaySegmentViewModel { ActivityGroup = currentGroup });
+        }
+
+        OnPropertyChanged(nameof(HasActivityTree));
+        OnPropertyChanged(nameof(ActivityHeaderText));
     }
 
     public ChatMessageItem ToModel() => new()
@@ -343,6 +527,7 @@ public sealed partial class ChatMessageViewModel : ObservableObject
             Text = b.Text,
             ToolEvent = b.ToolEvent?.ToModel()
         }).ToList(),
+        WorkedDurationSeconds = WorkedDurationSeconds,
         IsError = IsError
     };
 
@@ -355,6 +540,7 @@ public sealed partial class ChatMessageViewModel : ObservableObject
             Content = model.Content,
             Thinking = model.Thinking,
             Timestamp = model.Timestamp,
+            WorkedDurationSeconds = model.WorkedDurationSeconds,
             IsError = model.IsError
         };
 
@@ -410,6 +596,7 @@ public sealed partial class ChatMessageViewModel : ObservableObject
             }
         }
 
+        vm.RebuildActivityTree();
         return vm;
     }
 }

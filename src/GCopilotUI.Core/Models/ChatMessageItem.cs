@@ -45,5 +45,6 @@ public sealed class ChatMessageItem
     public List<string> AttachedFiles { get; set; } = [];
     public List<ChatToolEvent> ToolEvents { get; set; } = [];
     public List<ChatTimelineBlock> TimelineBlocks { get; set; } = [];
+    public double WorkedDurationSeconds { get; set; }
     public bool IsError { get; set; }
 }
