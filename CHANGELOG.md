@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-15
+Embedded custom WAV chime audio for native Windows desktop notifications.
+
+### Changed
+- Embedded custom 44.1 kHz 16-bit PCM `Assets/Sounds/notification.wav` as an `AvaloniaResource` inside `GCopilotUI.exe` and updated `WindowsNotificationService` to play it asynchronously from pinned memory via `PlaySoundW` (`SND_MEMORY | SND_ASYNC`), with automatic fallback to `NotificationSoundSynthesizer`.
+
 ## [1.0.4] - 2026-12-15
 Native Windows notifications, collapsed projects by default, and self-update.
 

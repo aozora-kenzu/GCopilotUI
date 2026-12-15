@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Text;
 using Avalonia.Controls;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using GCopilotUI.Core.Models;
 
@@ -36,6 +37,7 @@ public sealed class WindowsNotificationService : IDisposable
     private const uint TrayIconId = 1001;
 
     private static readonly ConcurrentDictionary<DesktopNotificationKind, IntPtr> SoundBuffers = new();
+    private static readonly Lazy<IntPtr> CustomNotificationWavPtr = new(LoadCustomNotificationWavPointer);
 
     private IntPtr _trayOwnerHwnd;
     private IntPtr _trayIconHandle;
@@ -345,12 +347,16 @@ public sealed class WindowsNotificationService : IDisposable
     {
         try
         {
-            var ptr = SoundBuffers.GetOrAdd(kind, static k =>
+            var ptr = CustomNotificationWavPtr.Value;
+            if (ptr == IntPtr.Zero)
             {
-                var wav = NotificationSoundSynthesizer.GenerateWav(k);
-                var handle = GCHandle.Alloc(wav, GCHandleType.Pinned);
-                return handle.AddrOfPinnedObject();
-            });
+                ptr = SoundBuffers.GetOrAdd(kind, static k =>
+                {
+                    var wav = NotificationSoundSynthesizer.GenerateWav(k);
+                    var handle = GCHandle.Alloc(wav, GCHandleType.Pinned);
+                    return handle.AddrOfPinnedObject();
+                });
+            }
 
             if (ptr != IntPtr.Zero)
             {
@@ -360,6 +366,34 @@ public sealed class WindowsNotificationService : IDisposable
         catch
         {
             // Abaikan jika host tidak memiliki audio output device
+        }
+    }
+
+    private static IntPtr LoadCustomNotificationWavPointer()
+    {
+        try
+        {
+            var uri = new Uri("avares://GCopilotUI/Assets/Sounds/notification.wav");
+            if (!AssetLoader.Exists(uri))
+            {
+                return IntPtr.Zero;
+            }
+
+            using var stream = AssetLoader.Open(uri);
+            using var ms = new MemoryStream();
+            stream.CopyTo(ms);
+            var wavBytes = ms.ToArray();
+            if (wavBytes.Length < 44)
+            {
+                return IntPtr.Zero;
+            }
+
+            var handle = GCHandle.Alloc(wavBytes, GCHandleType.Pinned);
+            return handle.AddrOfPinnedObject();
+        }
+        catch
+        {
+            return IntPtr.Zero;
         }
     }
 }
