@@ -46,15 +46,25 @@
             <StackPanel Spacing="4">
               <Grid ColumnDefinitions="*,Auto" Margin="4,2,2,2">
                 <TextBlock Text="Projects" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
-                <Button Grid.Column="1"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        Padding="4,2"
-                        Cursor="Hand"
-                        ToolTip.Tip="Add project folder"
-                        Command="{Binding BrowseNewProjectCommand}">
-                  <ctrl:SvgIcon IconName="plus" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
-                </Button>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                  <Button Background="Transparent"
+                          BorderThickness="0"
+                          Padding="4,2"
+                          Cursor="Hand"
+                          IsVisible="{Binding HasProjectGroups}"
+                          ToolTip.Tip="Collapse all projects"
+                          Command="{Binding CollapseAllProjectsCommand}">
+                    <ctrl:SvgIcon IconName="chevrons-up" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                  </Button>
+                  <Button Background="Transparent"
+                          BorderThickness="0"
+                          Padding="4,2"
+                          Cursor="Hand"
+                          ToolTip.Tip="Add project folder"
+                          Command="{Binding BrowseNewProjectCommand}">
+                    <ctrl:SvgIcon IconName="plus" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                  </Button>
+                </StackPanel>
               </Grid>
 
               <TextBlock Text="No projects added yet."

@@ -146,6 +146,7 @@ public partial class MainWindow : Window
 
         _vm.NotifyDesktop = (title, message, kind, forceTest) =>
             _desktopNotifications.Notify(this, _vm.CurrentSettings, title, message, kind, forceTest);
+        _vm.RequestWindowClose = Close;
     }
 
     private void ApplySavedWindowState()
@@ -279,7 +280,7 @@ public partial class MainWindow : Window
         }
 
         SaveCurrentWindowState();
-        _desktopNotifications.CloseActivePopup();
+        _desktopNotifications.Dispose();
         e.Cancel = true;
         _isShuttingDown = true;
 

@@ -84,8 +84,19 @@
             </Button>
           </StackPanel>
 
-          <!-- Live Logs Toggle + Window Controls Custom (Minimize / Maximize / Close) -->
+          <!-- Update Badge + Live Logs Toggle + Window Controls Custom (Minimize / Maximize / Close) -->
           <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button Classes="btn btn-success"
+                    Height="24"
+                    Padding="8,0"
+                    Margin="0,0,6,0"
+                    IsVisible="{Binding IsAppUpdateAvailable}"
+                    Command="{Binding OpenUpdateSettingsCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <ctrl:SvgIcon IconName="download" Width="12" Height="12" Foreground="{StaticResource AccentGreenBrush}" />
+                <TextBlock Text="{Binding AppUpdateBadgeText}" FontSize="11" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
             <Button Classes="btn"
                     Height="24"
                     Padding="8,0"

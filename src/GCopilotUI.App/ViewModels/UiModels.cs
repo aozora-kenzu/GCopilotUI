@@ -82,7 +82,7 @@ public sealed partial class ProjectTreeGroupViewModel : ObservableObject
     public string FolderPath { get; init; } = string.Empty;
 
     [ObservableProperty] private bool _isActive;
-    [ObservableProperty] private bool _isExpanded = true;
+    [ObservableProperty] private bool _isExpanded;
 
     public ObservableCollection<ChatSessionSummary> Sessions { get; } = [];
     public bool HasSessions => Sessions.Count > 0;

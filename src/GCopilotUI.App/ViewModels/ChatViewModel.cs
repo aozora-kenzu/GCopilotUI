@@ -334,9 +334,10 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         ProjectGroups.Clear();
         var groupedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        var isSearching = !string.IsNullOrWhiteSpace(SessionSearchQuery);
         foreach (var ws in orderedWorkspaces)
         {
-            var isExpanded = expandedSnapshot.TryGetValue(ws.FolderPath, out var prevExpanded) ? prevExpanded : true;
+            var isExpanded = isSearching || (expandedSnapshot.TryGetValue(ws.FolderPath, out var prevExpanded) && prevExpanded);
             var group = new ProjectTreeGroupViewModel
             {
                 WorkspaceId = ws.Id,
@@ -435,6 +436,15 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         if (group is not null)
         {
             group.IsExpanded = !group.IsExpanded;
+        }
+    }
+
+    [RelayCommand]
+    private void CollapseAllProjects()
+    {
+        foreach (var group in ProjectGroups)
+        {
+            group.IsExpanded = false;
         }
     }
 

@@ -19,6 +19,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly Action _openAboutModal;
     private readonly Action<string, string, ToastKind> _showToast;
     private readonly Action _testNotification;
+    private readonly Action _requestAppExit;
+
+    private AppUpdateCheckResult? _latestUpdateResult;
 
     [ObservableProperty] private ToolApprovalPolicy _approvalPolicy = ToolApprovalPolicy.AskEveryTime;
     [ObservableProperty] private AcpTransportMode _transportMode = AcpTransportMode.Stdio;
@@ -30,7 +33,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _enableDesktopNotifications = true;
     [ObservableProperty] private bool _enableNotificationSound = true;
     [ObservableProperty] private bool _notifyOnlyWhenUnfocused = true;
+    [ObservableProperty] private bool _autoCheckUpdatesOnStartup = true;
     [ObservableProperty] private bool _isCheckingUpdate;
+    [ObservableProperty] private bool _isUpdatingApp;
+    [ObservableProperty] private bool _canSelfUpdate;
     [ObservableProperty] private string _updateStatusMessage = $"Installed version: v{AppVersionInfo.CurrentVersion}";
     [ObservableProperty] private string _latestReleaseUrl = string.Empty;
 
@@ -43,7 +49,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         Action onSettingsSaved,
         Action openAboutModal,
         Action<string, string, ToastKind> showToast,
-        Action testNotification)
+        Action testNotification,
+        Action requestAppExit)
     {
         _storage = storage;
         _updateService = updateService;
@@ -54,6 +61,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _openAboutModal = openAboutModal;
         _showToast = showToast;
         _testNotification = testNotification;
+        _requestAppExit = requestAppExit;
     }
 
     public IReadOnlyList<ToolApprovalPolicy> ApprovalPolicies { get; } =
@@ -95,6 +103,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         EnableDesktopNotifications = s.EnableDesktopNotifications;
         EnableNotificationSound = s.EnableNotificationSound;
         NotifyOnlyWhenUnfocused = s.NotifyOnlyWhenUnfocused;
+        AutoCheckUpdatesOnStartup = s.AutoCheckUpdatesOnStartup;
     }
 
     [RelayCommand]
@@ -104,6 +113,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.EnableDesktopNotifications = EnableDesktopNotifications;
         s.EnableNotificationSound = EnableNotificationSound;
         s.NotifyOnlyWhenUnfocused = NotifyOnlyWhenUnfocused;
+        s.AutoCheckUpdatesOnStartup = AutoCheckUpdatesOnStartup;
         _saveSettings(s);
         _testNotification();
     }
@@ -126,6 +136,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.EnableDesktopNotifications = EnableDesktopNotifications;
         s.EnableNotificationSound = EnableNotificationSound;
         s.NotifyOnlyWhenUnfocused = NotifyOnlyWhenUnfocused;
+        s.AutoCheckUpdatesOnStartup = AutoCheckUpdatesOnStartup;
 
         _saveSettings(s);
         _applyApprovalPolicy(s.ApprovalPolicy);
@@ -140,10 +151,18 @@ public sealed partial class SettingsViewModel : ObservableObject
         OpenPathInExplorer?.Invoke(_storage.DataDirectory);
     }
 
+    public void ApplyUpdateResult(AppUpdateCheckResult result)
+    {
+        _latestUpdateResult = result;
+        UpdateStatusMessage = result.Message;
+        LatestReleaseUrl = result.UpdateAvailable ? result.ReleaseUrl : string.Empty;
+        CanSelfUpdate = result.CanSelfUpdate;
+    }
+
     [RelayCommand]
     private async Task CheckForUpdatesAsync()
     {
-        if (IsCheckingUpdate)
+        if (IsCheckingUpdate || IsUpdatingApp)
         {
             return;
         }
@@ -153,8 +172,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         try
         {
             var result = await _updateService.CheckForUpdatesAsync(CurrentAppVersion).ConfigureAwait(true);
-            UpdateStatusMessage = result.Message;
-            LatestReleaseUrl = result.UpdateAvailable ? result.ReleaseUrl : string.Empty;
+            ApplyUpdateResult(result);
 
             _showToast(
                 result.UpdateAvailable ? "Update Available" : "Update Check",
@@ -164,6 +182,45 @@ public sealed partial class SettingsViewModel : ObservableObject
         finally
         {
             IsCheckingUpdate = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task UpdateAndRestartAsync()
+    {
+        if (IsUpdatingApp || _latestUpdateResult is not { CanSelfUpdate: true } update)
+        {
+            return;
+        }
+
+        var currentExe = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(currentExe) ||
+            !currentExe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(Path.GetFileName(currentExe), "dotnet.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            _showToast("Self-Update Unavailable", "Self-replace update is only available when running the published GCopilotUI.exe.", ToastKind.Warning);
+            return;
+        }
+
+        IsUpdatingApp = true;
+        try
+        {
+            var updatesDir = Path.Combine(_storage.DataDirectory, "updates");
+            var progress = new Progress<string>(msg => UpdateStatusMessage = msg);
+            var stagedExe = await _updateService.DownloadAndVerifyUpdateAsync(update, updatesDir, progress).ConfigureAwait(true);
+
+            UpdateStatusMessage = $"Applying update v{update.LatestVersion} and restarting...";
+            GitHubUpdateService.LaunchSelfReplaceUpdater(updatesDir, Environment.ProcessId, currentExe, stagedExe);
+            _requestAppExit();
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusMessage = $"Update failed: {ex.Message}";
+            _showToast("Update Failed", ex.Message, ToastKind.Error);
+        }
+        finally
+        {
+            IsUpdatingApp = false;
         }
     }
 

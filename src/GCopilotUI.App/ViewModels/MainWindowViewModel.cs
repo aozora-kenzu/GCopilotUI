@@ -50,6 +50,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _engineBadgeText = "ACP: Idle";
     [ObservableProperty] private string _activeWorkspaceName = "No Project";
     [ObservableProperty] private string _activeWorkspacePath = string.Empty;
+    [ObservableProperty] private bool _isAppUpdateAvailable;
+    [ObservableProperty] private string _appUpdateBadgeText = string.Empty;
 
     // Custom Modals (zero OS dialog)
     [ObservableProperty] private bool _isSetupModalOpen;
@@ -154,9 +156,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
             ShowToast,
             () => NotifyDesktop?.Invoke(
                 "Notification Test",
-                "Desktop popup, taskbar flash, and notification sound are working.",
+                "Desktop notification and chime sound are working.",
                 DesktopNotificationKind.Completed,
-                true));
+                true),
+            () => Dispatcher.UIThread.Post(() => RequestWindowClose?.Invoke()));
 
         _acpClient.StateChanged += OnAcpStateChanged;
         _logger.EntryAdded += OnLogEntryAdded;
@@ -189,6 +192,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public Func<Task<IReadOnlyList<string>>>? PickImageFilesDialogAsync { get; set; }
     public Func<string, string, string, Task<string?>>? SaveTextFileDialogAsync { get; set; }
     public Action<string, string, DesktopNotificationKind, bool>? NotifyDesktop { get; set; }
+    public Action? RequestWindowClose { get; set; }
 
     public string AppVersionDisplay => $"v{AppVersionInfo.CurrentVersion}";
     public string AboutSubtitleDisplay => $"v{AppVersionInfo.CurrentVersion} — Portable GitHub Copilot CLI Desktop GUI";
@@ -247,7 +251,34 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             _ = EnsureEngineReadyAsync(CancellationToken.None);
         }
+
+        if (_settings.AutoCheckUpdatesOnStartup)
+        {
+            _ = CheckForUpdatesSilentlyOnStartupAsync();
+        }
     }
+
+    private async Task CheckForUpdatesSilentlyOnStartupAsync()
+    {
+        try
+        {
+            var result = await _updateService.CheckForUpdatesAsync(SettingsViewModel.CurrentAppVersion).ConfigureAwait(true);
+            Settings.ApplyUpdateResult(result);
+            if (result.UpdateAvailable)
+            {
+                IsAppUpdateAvailable = true;
+                AppUpdateBadgeText = $"Update v{result.LatestVersion}";
+                ShowToast("Update Available", $"GCopilotUI v{result.LatestVersion} is available in Settings → General.", ToastKind.Info);
+            }
+        }
+        catch
+        {
+            // Abaikan error network background saat startup
+        }
+    }
+
+    [RelayCommand]
+    private void OpenUpdateSettings() => OpenSettingsModal("General");
 
     public async Task ShutdownAsync()
     {

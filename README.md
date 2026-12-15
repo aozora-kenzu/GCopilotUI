@@ -2,7 +2,7 @@
 
 <img src="src/GCopilotUI.App/Assets/appicon.png" alt="GCopilotUI Logo" width="96" height="96" />
 
-<h1>GCopilotUI v1 (v1.0.3)</h1>
+<h1>GCopilotUI v1 (v1.0.4)</h1>
 
 <p><strong>Portable Windows Desktop GUI for GitHub Copilot CLI via Agent Client Protocol (ACP)</strong><br />
 Built with <strong>.NET 10</strong> + <strong>Avalonia UI 12</strong> &middot; Zero Edge / WebView2 Overhead &middot; Styled with Zed.dev Layout, GitHub Dark Palette &amp; Ioskeley Mono</p>
@@ -91,7 +91,7 @@ On every launch, **StartupPreflightService** asynchronously inspects your local 
 
 ## Portable Setup & Directory Layout
 
-Download either the standalone `GCopilotUI.exe` or the portable `GCopilotUI-v1.0.3-win-x64-portable.zip` archive from the [Releases](https://github.com/aozora-kenzu/GCopilotUI/releases) page (verify integrity via `GCopilotUI.exe.sha256` / `.zip.sha256`) and place `GCopilotUI.exe` in any writable folder (e.g., `D:\Tools\GCopilotUI\`).
+Download either the standalone `GCopilotUI.exe` or the portable `GCopilotUI-v1.0.4-win-x64-portable.zip` archive from the [Releases](https://github.com/aozora-kenzu/GCopilotUI/releases) page (verify integrity via `GCopilotUI.exe.sha256` / `.zip.sha256`) and place `GCopilotUI.exe` in any writable folder (e.g., `D:\Tools\GCopilotUI\`).
 
 All binaries, Copilot CLI state, DPAPI-encrypted secrets, sessions, window geometry, and logs remain strictly inside `data/` next to `GCopilotUI.exe` — with **zero** Windows Registry writes and **zero** `%AppData%` footprint. Every `copilot.exe` process receives `COPILOT_HOME=<exe_dir>\data\copilot-home` and `COPILOT_AUTO_UPDATE=false`:
 
@@ -145,7 +145,7 @@ GCopilotUI/
 │   ├── GCopilotUI.Core/         # Pure .NET 10 services: ACP NDJSON parser & client, preflight, DPAPI, binary/auth/MCP/session/workspace managers
 │   └── GCopilotUI.App/          # Avalonia UI 12 MVVM app, GitHub Dark theme, embedded IoskeleyMono font & 41 Hugeicons SVGs
 ├── tests/
-│   └── GCopilotUI.Core.Tests/   # Offline xUnit verification suite (76 deterministic tests)
+│   └── GCopilotUI.Core.Tests/   # Offline xUnit verification suite (79 deterministic tests)
 └── scripts/
     ├── generate-icon.ps1        # Programmatic multi-size icon.ico & appicon.png generator
     └── publish.ps1              # Single-file win-x64 release publisher + SHA-256 generator

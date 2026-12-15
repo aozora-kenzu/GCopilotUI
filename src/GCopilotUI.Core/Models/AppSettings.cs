@@ -73,4 +73,7 @@ public sealed class AppSettings
     public bool EnableDesktopNotifications { get; set; } = true;
     public bool EnableNotificationSound { get; set; } = true;
     public bool NotifyOnlyWhenUnfocused { get; set; } = true;
+
+    // Otomatis memeriksa pembaruan aplikasi GCopilotUI saat startup
+    public bool AutoCheckUpdatesOnStartup { get; set; } = true;
 }

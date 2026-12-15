@@ -93,13 +93,26 @@
       <Border Classes="gh-card">
         <StackPanel Spacing="10">
           <TextBlock Text="Updates &amp; Application Info" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
-          <TextBlock Text="{Binding UpdateStatusMessage}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+          <TextBlock Text="{Binding UpdateStatusMessage}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+
+          <CheckBox IsChecked="{Binding AutoCheckUpdatesOnStartup, Mode=TwoWay}"
+                    Content="Automatically check for GCopilotUI updates on startup" />
 
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Classes="btn" IsEnabled="{Binding !IsCheckingUpdate}" Command="{Binding CheckForUpdatesCommand}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <ctrl:SvgIcon IconName="refresh" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
                 <TextBlock Text="Check for Updates" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <Button Classes="btn btn-success"
+                    IsVisible="{Binding CanSelfUpdate}"
+                    IsEnabled="{Binding !IsUpdatingApp}"
+                    Command="{Binding UpdateAndRestartCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ctrl:SvgIcon IconName="download" Width="13" Height="13" Foreground="{StaticResource AccentGreenBrush}" />
+                <TextBlock Text="Update &amp; Restart" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
 
