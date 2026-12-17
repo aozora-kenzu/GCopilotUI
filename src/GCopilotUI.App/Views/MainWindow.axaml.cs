@@ -16,7 +16,7 @@ public partial class MainWindow : Window
 {
     private readonly MainWindowViewModel _vm = null!;
     private readonly PortableStorageService _storage = null!;
-    private readonly WindowsNotificationService _desktopNotifications = new();
+    private readonly WindowsNotificationService? _desktopNotifications;
     private PixelPoint _lastNormalPosition;
     private Size _lastNormalSize = new(1320, 840);
     private bool _restoreMaximizedOnOpen;
@@ -33,6 +33,8 @@ public partial class MainWindow : Window
 
         _vm = viewModel;
         _storage = storage;
+        _desktopNotifications = new WindowsNotificationService(storage.DataDirectory);
+        _desktopNotifications.Register(BringWindowToFront);
         DataContext = _vm;
 
         WirePlatformDelegates();
@@ -145,7 +147,9 @@ public partial class MainWindow : Window
         };
 
         _vm.NotifyDesktop = (title, message, kind, forceTest) =>
-            _desktopNotifications.Notify(this, _vm.CurrentSettings, title, message, kind, forceTest);
+            _desktopNotifications?.Notify(this, _vm.CurrentSettings, title, message, kind, forceTest);
+        _vm.PasteClipboardImages = () =>
+            WindowsClipboardImageService.TryExtractImages(_storage.PastedImagesDirectory);
         _vm.RequestWindowClose = Close;
     }
 
@@ -280,7 +284,7 @@ public partial class MainWindow : Window
         }
 
         SaveCurrentWindowState();
-        _desktopNotifications.Dispose();
+        _desktopNotifications?.Dispose();
         e.Cancel = true;
         _isShuttingDown = true;
 
@@ -368,6 +372,24 @@ public partial class MainWindow : Window
     private void ToggleMaximizeRestore()
     {
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    }
+
+    private void BringWindowToFront()
+    {
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (_isShuttingDown)
+            {
+                return;
+            }
+
+            if (!IsVisible)
+            {
+                Show();
+            }
+
+            WindowsNotificationService.ForceBringToForeground(this);
+        });
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();

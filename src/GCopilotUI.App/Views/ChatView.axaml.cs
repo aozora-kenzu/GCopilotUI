@@ -1,8 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using GCopilotUI.App.ViewModels;
 using GCopilotUI.Core.Services;
 
@@ -14,11 +16,14 @@ public partial class ChatView : UserControl
     private static readonly SolidColorBrush DragOverBorderBrush = new(Color.Parse("#58a6ff"));
 
     private ChatViewModel? _boundVm;
+    private TopLevel? _attachedTopLevel;
 
     public ChatView()
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
+        AttachedToVisualTree += OnAttachedToVisualTree;
+        DetachedFromVisualTree += OnDetachedFromVisualTree;
 
         // Pakai RoutingStrategies.Tunnel agar Enter mengirim pesan sebelum TextBox (AcceptsReturn=True) menyisipkan newline
         if (PromptInputBox is not null)
@@ -58,6 +63,16 @@ public partial class ChatView : UserControl
 
     private void OnPromptKeyDown(object? sender, KeyEventArgs e)
     {
+        // Ctrl+V: jika clipboard berisi gambar (screenshot / copy image / file gambar), lampirkan otomatis ke composer
+        if (e.Key == Key.V && e.KeyModifiers == KeyModifiers.Control)
+        {
+            if (_boundVm is not null && _boundVm.TryPasteImagesFromClipboard())
+            {
+                e.Handled = true;
+            }
+            return;
+        }
+
         if (e.Key is not (Key.Enter or Key.Return))
         {
             return;
@@ -121,9 +136,67 @@ public partial class ChatView : UserControl
         }
     }
 
-    private void OnPopoverBackdropPointerPressed(object? sender, PointerPressedEventArgs e)
+    private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        _boundVm?.CloseComposerPopovers();
+        DetachTopLevelPointerHandler();
+        _attachedTopLevel = TopLevel.GetTopLevel(this);
+        _attachedTopLevel?.AddHandler(
+            InputElement.PointerPressedEvent,
+            OnTopLevelPointerPressed,
+            RoutingStrategies.Tunnel,
+            handledEventsToo: true);
+    }
+
+    private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        DetachTopLevelPointerHandler();
+    }
+
+    private void DetachTopLevelPointerHandler()
+    {
+        if (_attachedTopLevel is not null)
+        {
+            _attachedTopLevel.RemoveHandler(InputElement.PointerPressedEvent, OnTopLevelPointerPressed);
+            _attachedTopLevel = null;
+        }
+    }
+
+    private void OnTopLevelPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_boundVm is not { HasAnyComposerPopoverOpen: true })
+        {
+            return;
+        }
+
+        if (e.Source is Visual sourceVisual && IsInsidePopoverOrToggle(sourceVisual))
+        {
+            return;
+        }
+
+        _boundVm.CloseComposerPopovers();
+    }
+
+    private bool IsInsidePopoverOrToggle(Visual sourceVisual)
+    {
+        foreach (var ancestor in sourceVisual.GetSelfAndVisualAncestors())
+        {
+            if (ReferenceEquals(ancestor, SlashPopupCard) ||
+                ReferenceEquals(ancestor, ProjectMenuCard) ||
+                ReferenceEquals(ancestor, AttachMenuCard) ||
+                ReferenceEquals(ancestor, PermissionsMenuCard) ||
+                ReferenceEquals(ancestor, UsagePopoverCard) ||
+                ReferenceEquals(ancestor, InstructionsPopupCard) ||
+                ReferenceEquals(ancestor, ProjectMenuToggleButton) ||
+                ReferenceEquals(ancestor, AttachMenuToggleButton) ||
+                ReferenceEquals(ancestor, PermissionsMenuToggleButton) ||
+                ReferenceEquals(ancestor, UsagePopoverToggleButton) ||
+                ReferenceEquals(ancestor, InstructionsToggleButton))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void OnComposerDragOver(object? sender, DragEventArgs e)

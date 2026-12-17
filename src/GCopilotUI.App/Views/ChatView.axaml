@@ -328,7 +328,7 @@
                   <TextBlock Text="{Binding ActiveGitBranch}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
                 </StackPanel>
               </Border>
-              <Button Classes="btn" Height="24" Padding="8,0" FontSize="11"
+              <Button x:Name="InstructionsToggleButton" Classes="btn" Height="24" Padding="8,0" FontSize="11"
                       IsVisible="{Binding HasActiveInstructions}"
                       Command="{Binding ToggleInstructionsPopupCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="5">
@@ -350,7 +350,7 @@
           </Grid>
 
           <!-- Preview Instruksi Project (collapsible) -->
-          <Border Classes="gh-subcard" IsVisible="{Binding IsInstructionsPopupOpen}" MaxHeight="180" Padding="10">
+          <Border x:Name="InstructionsPopupCard" Classes="gh-subcard" IsVisible="{Binding IsInstructionsPopupOpen}" MaxHeight="180" Padding="10">
             <ScrollViewer>
               <SelectableTextBlock Text="{Binding ActiveInstructionsPreview}" FontSize="11" LineHeight="17"
                                    TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
@@ -651,17 +651,11 @@
           </ItemsControl>
         </ScrollViewer>
 
-        <!-- Backdrop transparan untuk menutup popover saat klik di luar menu -->
-        <Border Background="Transparent"
-                ZIndex="15"
-                IsVisible="{Binding HasAnyComposerPopoverOpen}"
-                PointerPressed="OnPopoverBackdropPointerPressed" />
-
         <!-- Floating Popovers Overlay (tidak mendorong layout chat dan tanpa ruang kosong) -->
         <Grid VerticalAlignment="Bottom" Margin="16,0,16,8" ZIndex="20">
 
           <!-- Popover 1: Slash Commands '/' -->
-          <Border Classes="gh-card" IsVisible="{Binding IsSlashPopupOpen}" MaxHeight="190" Padding="8">
+          <Border x:Name="SlashPopupCard" Classes="gh-card" IsVisible="{Binding IsSlashPopupOpen}" MaxHeight="190" Padding="8">
             <ScrollViewer>
               <ItemsControl ItemsSource="{Binding FilteredSlashCommands}">
                 <ItemsControl.ItemTemplate>
@@ -682,7 +676,8 @@
           </Border>
 
           <!-- Popover 2: Project Selector (Projects / New Project / No Project) -->
-          <Border Classes="gh-card"
+          <Border x:Name="ProjectMenuCard"
+                  Classes="gh-card"
                   IsVisible="{Binding IsProjectMenuOpen}"
                   HorizontalAlignment="Left"
                   Width="290"
@@ -730,7 +725,8 @@
           </Border>
 
           <!-- Popover 3: Menu Lampiran '+' (Files, Images, Folder, Slash Commands) -->
-          <Border Classes="gh-card"
+          <Border x:Name="AttachMenuCard"
+                  Classes="gh-card"
                   IsVisible="{Binding IsAttachMenuOpen}"
                   HorizontalAlignment="Left"
                   Width="280"
@@ -789,7 +785,8 @@
           </Border>
 
           <!-- Popover 4: Local Permissions (Request Review / Auto / Turbo) -->
-          <Border Classes="gh-card"
+          <Border x:Name="PermissionsMenuCard"
+                  Classes="gh-card"
                   IsVisible="{Binding IsPermissionsMenuOpen}"
                   HorizontalAlignment="Right"
                   Width="380"
@@ -834,7 +831,8 @@
           </Border>
 
           <!-- Popover 5: Credits / Usage Card (Gaya VS Code) -->
-          <Border Classes="gh-card"
+          <Border x:Name="UsagePopoverCard"
+                  Classes="gh-card"
                   IsVisible="{Binding IsUsagePopoverOpen}"
                   HorizontalAlignment="Right"
                   Width="340"
@@ -943,7 +941,8 @@
 
               <!-- Bar Atas Composer: Project Selector Pill + Chip Lampiran + Indikator DragOver -->
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <Button Classes="btn"
+                <Button x:Name="ProjectMenuToggleButton"
+                        Classes="btn"
                         Height="25"
                         Padding="8,0"
                         CornerRadius="6"
@@ -988,10 +987,10 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
 
-              <!-- Kotak Text Kompak 1-Baris Auto-Grow (Enter = Kirim, Shift+Enter = Baris Baru / Auto-List) -->
+              <!-- Kotak Text Kompak 1-Baris Auto-Grow (Enter = Kirim, Shift+Enter = Baris Baru / Auto-List, Ctrl+V = Paste Gambar) -->
               <TextBox x:Name="PromptInputBox"
                        Text="{Binding PromptText, Mode=TwoWay}"
-                       PlaceholderText="Ask anything, / for commands, or drop files/images/folders..."
+                       PlaceholderText="Ask anything, / for commands, paste images (Ctrl+V), or drop files/folders..."
                        AcceptsReturn="True"
                        TextWrapping="Wrap"
                        MinHeight="34"
@@ -1005,7 +1004,8 @@
               <!-- Toolbar Bawah Composer: (+) Model Effort  |  Local Permissions, Usage, Send/Stop -->
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <Button Classes="btn"
+                  <Button x:Name="AttachMenuToggleButton"
+                          Classes="btn"
                           Width="28"
                           Height="28"
                           Padding="0"
@@ -1044,7 +1044,8 @@
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                   <!-- Local Permissions Pill (Request Review / Auto / Turbo) -->
-                  <Button Classes="btn"
+                  <Button x:Name="PermissionsMenuToggleButton"
+                          Classes="btn"
                           Height="28"
                           Padding="10,0"
                           CornerRadius="14"
@@ -1057,7 +1058,8 @@
                   </Button>
 
                   <!-- Usage / Credits Pill -->
-                  <Button Classes="btn"
+                  <Button x:Name="UsagePopoverToggleButton"
+                          Classes="btn"
                           Height="28"
                           Padding="10,0"
                           CornerRadius="14"

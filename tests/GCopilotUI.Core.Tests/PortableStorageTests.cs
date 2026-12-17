@@ -19,6 +19,7 @@ public sealed class PortableStorageTests : IDisposable
         Assert.True(Directory.Exists(storage.CopilotHomeDirectory));
         Assert.True(Directory.Exists(storage.SessionsDirectory));
         Assert.True(Directory.Exists(storage.LogsDirectory));
+        Assert.StartsWith(storage.DataDirectory, storage.PastedImagesDirectory, StringComparison.OrdinalIgnoreCase);
         Assert.StartsWith(storage.DataDirectory, storage.SettingsFilePath, StringComparison.OrdinalIgnoreCase);
         Assert.StartsWith(storage.DataDirectory, storage.SecretsFilePath, StringComparison.OrdinalIgnoreCase);
         Assert.StartsWith(storage.DataDirectory, storage.WindowStateFilePath, StringComparison.OrdinalIgnoreCase);

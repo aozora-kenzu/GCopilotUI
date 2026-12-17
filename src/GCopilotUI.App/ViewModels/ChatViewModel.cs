@@ -50,7 +50,9 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _sessionSearchQuery = string.Empty;
     [ObservableProperty] private string _promptText = string.Empty;
     [ObservableProperty] private bool _isGenerating;
-    [ObservableProperty] private bool _isSlashPopupOpen;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAnyComposerPopoverOpen))]
+    private bool _isSlashPopupOpen;
     [ObservableProperty] private string _selectedModel = string.Empty;
     [ObservableProperty] private string _selectedEffort = "medium";
     [ObservableProperty] private string _activePlanSummary = string.Empty;
@@ -59,26 +61,36 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 
     // Sidebar & Project Selector (gaya Antigravity)
     [ObservableProperty] private bool _isSidebarVisible = true;
-    [ObservableProperty] private bool _isProjectMenuOpen;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAnyComposerPopoverOpen))]
+    private bool _isProjectMenuOpen;
     [ObservableProperty] private string _activeProjectLabel = "No Project";
     [ObservableProperty] private string _activeProjectPath = string.Empty;
     [ObservableProperty] private string _activeGitBranch = string.Empty;
     [ObservableProperty] private string _activeInstructionsFileName = string.Empty;
     [ObservableProperty] private string _activeInstructionsPreview = string.Empty;
-    [ObservableProperty] private bool _isInstructionsPopupOpen;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAnyComposerPopoverOpen))]
+    private bool _isInstructionsPopupOpen;
 
     // Local Permissions Dropdown (Request Review / Auto / Turbo)
     [ObservableProperty] private ToolApprovalPolicy _activeApprovalPolicy = ToolApprovalPolicy.AskEveryTime;
-    [ObservableProperty] private bool _isPermissionsMenuOpen;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAnyComposerPopoverOpen))]
+    private bool _isPermissionsMenuOpen;
     [ObservableProperty] private string _activePermissionLabel = "Request Review";
     [ObservableProperty] private string _activePermissionIcon = "shield-check";
 
     // Composer Attach Menu & Drag/Drop
-    [ObservableProperty] private bool _isAttachMenuOpen;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAnyComposerPopoverOpen))]
+    private bool _isAttachMenuOpen;
     [ObservableProperty] private bool _isDragOver;
 
     // VS Code-style Credits / Usage Popover
-    [ObservableProperty] private bool _isUsagePopoverOpen;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAnyComposerPopoverOpen))]
+    private bool _isUsagePopoverOpen;
     [ObservableProperty] private bool _isRefreshingUsage;
     [ObservableProperty] private CopilotUsageInfo _usageInfo = new();
     [ObservableProperty] private string _usageBadgeText = "Usage";
@@ -155,6 +167,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     public event Action? ScrollToBottomRequested;
     public Func<Task<IReadOnlyList<string>>>? PickContextFilesAsync { get; set; }
     public Func<Task<IReadOnlyList<string>>>? PickImageFilesAsync { get; set; }
+    public Func<IReadOnlyList<string>>? PasteClipboardImages { get; set; }
     public Func<Task<string?>>? PickFolderAsync { get; set; }
     public Func<string, string, string, Task<string?>>? SaveMarkdownFileAsync { get; set; }
     public Action<string>? OpenPathInExplorer { get; set; }
@@ -398,6 +411,33 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         {
             OnPropertyChanged(nameof(HasAttachedItems));
         }
+    }
+
+    public bool TryPasteImagesFromClipboard()
+    {
+        if (PasteClipboardImages is null)
+        {
+            return false;
+        }
+
+        var pastedPaths = PasteClipboardImages();
+        if (pastedPaths is not { Count: > 0 })
+        {
+            return false;
+        }
+
+        var beforeCount = AttachedItems.Count;
+        AddAttachedPaths(pastedPaths);
+        var addedCount = AttachedItems.Count - beforeCount;
+        if (addedCount > 0)
+        {
+            var msg = addedCount == 1
+                ? $"Attached {Path.GetFileName(pastedPaths[0])} from clipboard."
+                : $"Attached {addedCount} images from clipboard.";
+            _showToast("Image Pasted", msg, ToastKind.Info);
+        }
+
+        return true;
     }
 
     public void CancelActiveTurn()
@@ -1029,7 +1069,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     private async Task SendPromptAsync()
     {
         var text = (PromptText ?? string.Empty).Trim();
-        if (string.IsNullOrWhiteSpace(text) || IsGenerating)
+        if ((string.IsNullOrWhiteSpace(text) && AttachedItems.Count == 0) || IsGenerating)
         {
             return;
         }
@@ -1063,7 +1103,13 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         settings.DefaultReasoningEffort = SelectedEffort;
         _saveSettings(settings);
 
+        var hasOnlyImages = AttachedItems.Count > 0 && AttachedItems.All(static a => a.Kind == AttachedItemKind.Image);
         var filesSnapshot = AttachedItems.Select(static a => a.Path).ToList();
+        var effectivePrompt = !string.IsNullOrWhiteSpace(text)
+            ? text
+            : hasOnlyImages
+                ? "Please analyze the attached image(s)."
+                : "Please analyze the attached file(s).";
         AttachedItems.Clear();
         OnPropertyChanged(nameof(HasAttachedItems));
         PromptText = string.Empty;
@@ -1082,7 +1128,12 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 
         if (_currentSession.Messages.Count == 0 && _currentSession.Title == "New Session")
         {
-            _currentSession.Title = BuildTitleFromPrompt(text);
+            var titleSeed = !string.IsNullOrWhiteSpace(text)
+                ? text
+                : filesSnapshot.Count == 1
+                    ? Path.GetFileName(filesSnapshot[0])
+                    : $"{filesSnapshot.Count} attachments";
+            _currentSession.Title = BuildTitleFromPrompt(titleSeed);
             SessionTitle = _currentSession.Title;
         }
 
@@ -1149,7 +1200,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 
             var result = await _acpClient.SendPromptAsync(
                 _currentSession.AcpSessionId,
-                text,
+                effectivePrompt,
                 filesSnapshot,
                 turnToken).ConfigureAwait(true);
 

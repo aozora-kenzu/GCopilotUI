@@ -190,6 +190,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public Func<Task<string?>>? BrowseExeDialogAsync { get; set; }
     public Func<Task<IReadOnlyList<string>>>? PickContextFilesDialogAsync { get; set; }
     public Func<Task<IReadOnlyList<string>>>? PickImageFilesDialogAsync { get; set; }
+    public Func<IReadOnlyList<string>>? PasteClipboardImages { get; set; }
     public Func<string, string, string, Task<string?>>? SaveTextFileDialogAsync { get; set; }
     public Action<string, string, DesktopNotificationKind, bool>? NotifyDesktop { get; set; }
     public Action? RequestWindowClose { get; set; }
@@ -731,6 +732,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         RuntimeAuth.BrowseExeDialogAsync = BrowseExeDialogAsync;
         Chat.PickContextFilesAsync = PickContextFilesDialogAsync;
         Chat.PickImageFilesAsync = PickImageFilesDialogAsync;
+        Chat.PasteClipboardImages = PasteClipboardImages;
         Chat.PickFolderAsync = PickFolderDialogAsync;
         Chat.SaveMarkdownFileAsync = SaveTextFileDialogAsync;
         Chat.OpenPathInExplorer = OpenPathInExplorer;

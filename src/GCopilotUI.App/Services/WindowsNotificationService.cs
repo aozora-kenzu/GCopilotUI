@@ -1,14 +1,15 @@
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
-using System.Text;
 using Avalonia.Controls;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using CommunityToolkit.WinUI.Notifications;
 using GCopilotUI.Core.Models;
 
 namespace GCopilotUI.App.Services;
 
-// Mengirim notifikasi standar Windows Notification Center (Shell_NotifyIconW NIF_INFO), suara WAV in-memory, dan FlashWindowEx
+// Mengirim Windows Toast Notification (Notification Center via CommunityToolkit.WinUI.Notifications dengan logo aplikasi & klik-untuk-fokus),
+// disertai audio WAV in-memory (PlaySoundW) dan FlashWindowEx taskbar. Bila toast gagal di lingkungan Windows terbatas, fallback aman ke suara & flash.
 public sealed class WindowsNotificationService : IDisposable
 {
     private const uint SndAsync = 0x0001;
@@ -18,31 +19,16 @@ public sealed class WindowsNotificationService : IDisposable
     private const uint FlashwAll = 3;
     private const uint FlashwTimerNoFg = 12;
 
-    private const uint NimAdd = 0x00000000;
-    private const uint NimModify = 0x00000001;
-    private const uint NimDelete = 0x00000002;
-    private const uint NimSetVersion = 0x00000004;
-    private const uint NotifyIconVersion4 = 4;
-
-    private const uint NifIcon = 0x00000002;
-    private const uint NifTip = 0x00000004;
-    private const uint NifInfo = 0x00000010;
-
-    private const uint NiifInfo = 0x00000001;
-    private const uint NiifWarning = 0x00000002;
-    private const uint NiifError = 0x00000003;
-    private const uint NiifNoSound = 0x00000010;
-    private const uint NiifRespectQuietTime = 0x00000080;
-
-    private const uint TrayIconId = 1001;
+    private const int SwRestore = 9;
 
     private static readonly ConcurrentDictionary<DesktopNotificationKind, IntPtr> SoundBuffers = new();
     private static readonly Lazy<IntPtr> CustomNotificationWavPtr = new(LoadCustomNotificationWavPointer);
 
-    private IntPtr _trayOwnerHwnd;
-    private IntPtr _trayIconHandle;
-    private bool _ownsTrayIcon;
-    private bool _trayRegistered;
+    private readonly string _dataDirectory;
+    private Action? _onActivated;
+    private string? _logoFilePath;
+    private bool _toastRegistered;
+    private bool _toastAvailable;
     private bool _disposed;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -55,31 +41,20 @@ public sealed class WindowsNotificationService : IDisposable
         public uint dwTimeout;
     }
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct NOTIFYICONDATAW
-    {
-        public uint cbSize;
-        public IntPtr hWnd;
-        public uint uID;
-        public uint uFlags;
-        public uint uCallbackMessage;
-        public IntPtr hIcon;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
-        public string szTip;
-        public uint dwState;
-        public uint dwStateMask;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)]
-        public string szInfo;
-        public uint uTimeoutOrVersion;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)]
-        public string szInfoTitle;
-        public uint dwInfoFlags;
-        public Guid guidItem;
-        public IntPtr hBalloonIcon;
-    }
-
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -89,19 +64,35 @@ public sealed class WindowsNotificationService : IDisposable
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool PlaySoundW(IntPtr pszSound, IntPtr hmod, uint fdwSound);
 
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool Shell_NotifyIconW(uint dwMessage, ref NOTIFYICONDATAW lpData);
+    public WindowsNotificationService(string dataDirectory)
+    {
+        _dataDirectory = dataDirectory ?? throw new ArgumentNullException(nameof(dataDirectory));
+    }
 
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    private static extern IntPtr ExtractAssociatedIconW(IntPtr hInst, StringBuilder lpIconPath, ref ushort lpiIcon);
+    public bool IsToastAvailable => _toastAvailable;
 
-    [DllImport("user32.dll")]
-    private static extern IntPtr LoadIconW(IntPtr hInstance, IntPtr lpIconName);
+    public void Register(Action onActivated)
+    {
+        if (_disposed || _toastRegistered)
+        {
+            return;
+        }
 
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DestroyIcon(IntPtr hIcon);
+        _onActivated = onActivated;
+        _logoFilePath = EnsureToastLogoFile();
+
+        try
+        {
+            ToastNotificationManagerCompat.OnActivated += OnToastActivated;
+            _toastRegistered = true;
+            _toastAvailable = true;
+        }
+        catch
+        {
+            // Fallback senyap ke audio chime & taskbar flash bila WinRT toast tidak tersedia
+            _toastAvailable = false;
+        }
+    }
 
     public void Notify(
         Window owner,
@@ -141,9 +132,49 @@ public sealed class WindowsNotificationService : IDisposable
 
             if (!isForeground || forceTest)
             {
-                ShowWindowsNotification(owner, title, message, kind);
+                ShowWindowsToast(title, message, kind, forceTest);
             }
         });
+    }
+
+    public static void ForceBringToForeground(Window owner)
+    {
+        try
+        {
+            var hwnd = owner.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+            if (hwnd != IntPtr.Zero)
+            {
+                if (IsIconic(hwnd))
+                {
+                    ShowWindow(hwnd, SwRestore);
+                }
+
+                SetForegroundWindow(hwnd);
+            }
+
+            if (owner.WindowState == WindowState.Minimized)
+            {
+                owner.WindowState = WindowState.Normal;
+            }
+
+            owner.Activate();
+
+            // Jika Windows foreground lock menahan SetForegroundWindow, angkat sesaat lewat Topmost tanpa mengunci permanen
+            if (hwnd != IntPtr.Zero && GetForegroundWindow() != hwnd)
+            {
+                var prevTopmost = owner.Topmost;
+                owner.Topmost = true;
+                owner.Activate();
+                owner.Topmost = prevTopmost;
+                SetForegroundWindow(hwnd);
+            }
+
+            owner.Focus();
+        }
+        catch
+        {
+            // Abaikan error Win32 non-kritis saat mengangkat jendela
+        }
     }
 
     public void Dispose()
@@ -152,149 +183,110 @@ public sealed class WindowsNotificationService : IDisposable
         {
             return;
         }
+
         _disposed = true;
+        _onActivated = null;
 
-        try
+        if (_toastRegistered)
         {
-            if (_trayRegistered && _trayOwnerHwnd != IntPtr.Zero)
+            try
             {
-                var nid = new NOTIFYICONDATAW
-                {
-                    cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW>(),
-                    hWnd = _trayOwnerHwnd,
-                    uID = TrayIconId,
-                    szTip = string.Empty,
-                    szInfo = string.Empty,
-                    szInfoTitle = string.Empty
-                };
-                Shell_NotifyIconW(NimDelete, ref nid);
-                _trayRegistered = false;
+                ToastNotificationManagerCompat.OnActivated -= OnToastActivated;
             }
-
-            if (_ownsTrayIcon && _trayIconHandle != IntPtr.Zero)
+            catch
             {
-                DestroyIcon(_trayIconHandle);
-                _trayIconHandle = IntPtr.Zero;
-                _ownsTrayIcon = false;
+                // Abaikan error cleanup saat shutdown
             }
-        }
-        catch
-        {
-            // Abaikan error cleanup Win32 saat shutdown
+            _toastRegistered = false;
         }
     }
 
-    private void ShowWindowsNotification(Window owner, string title, string message, DesktopNotificationKind kind)
+    private void OnToastActivated(ToastNotificationActivatedEventArgsCompat e)
     {
-        try
-        {
-            var hwnd = owner.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
-            if (hwnd == IntPtr.Zero)
-            {
-                return;
-            }
-
-            EnsureTrayIconRegistered(hwnd);
-            if (!_trayRegistered)
-            {
-                return;
-            }
-
-            var safeTitle = TrimForNativeField(title, 63);
-            var safeBody = TrimForNativeField(message, 255);
-            var iconFlag = kind switch
-            {
-                DesktopNotificationKind.ApprovalRequired => NiifWarning,
-                DesktopNotificationKind.Error => NiifError,
-                _ => NiifInfo
-            };
-
-            var nid = new NOTIFYICONDATAW
-            {
-                cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW>(),
-                hWnd = _trayOwnerHwnd,
-                uID = TrayIconId,
-                uFlags = NifInfo | NifIcon,
-                hIcon = _trayIconHandle,
-                szTip = "GCopilotUI",
-                szInfoTitle = safeTitle,
-                szInfo = safeBody,
-                dwInfoFlags = iconFlag | NiifNoSound | NiifRespectQuietTime
-            };
-
-            Shell_NotifyIconW(NimModify, ref nid);
-        }
-        catch
-        {
-            // Abaikan error Win32 non-kritis agar app tetap stabil
-        }
-    }
-
-    private void EnsureTrayIconRegistered(IntPtr hwnd)
-    {
-        if (_trayRegistered && _trayOwnerHwnd == hwnd)
+        if (_disposed)
         {
             return;
         }
 
-        if (_trayIconHandle == IntPtr.Zero)
-        {
-            ResolveAppIconHandle();
-        }
-
-        _trayOwnerHwnd = hwnd;
-        var nid = new NOTIFYICONDATAW
-        {
-            cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW>(),
-            hWnd = hwnd,
-            uID = TrayIconId,
-            uFlags = NifIcon | NifTip,
-            hIcon = _trayIconHandle,
-            szTip = "GCopilotUI — GitHub Copilot CLI",
-            szInfo = string.Empty,
-            szInfoTitle = string.Empty,
-            uTimeoutOrVersion = NotifyIconVersion4
-        };
-
-        if (Shell_NotifyIconW(NimAdd, ref nid))
-        {
-            Shell_NotifyIconW(NimSetVersion, ref nid);
-            _trayRegistered = true;
-        }
+        _onActivated?.Invoke();
     }
 
-    private void ResolveAppIconHandle()
+    private void ShowWindowsToast(string title, string message, DesktopNotificationKind kind, bool forceTest)
     {
+        if (!_toastAvailable)
+        {
+            return;
+        }
+
         try
         {
-            var exePath = Environment.ProcessPath;
-            if (!string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath))
+            var safeTitle = NormalizeToastText(title, "GCopilotUI", 120);
+            var safeBody = NormalizeToastText(message, "Click to open GCopilotUI.", 320);
+
+            var builder = new ToastContentBuilder()
+                .AddArgument("action", "focus")
+                .AddArgument("kind", kind.ToString())
+                .AddText(safeTitle)
+                .AddText(safeBody)
+                // Audio toast disenyapkan karena GCopilotUI sudah memutar custom WAV chime sendiri via PlaySoundW
+                .AddAudio(new Uri("ms-winsoundevent:Notification.Default"), silent: true);
+
+            if (string.IsNullOrWhiteSpace(_logoFilePath) || !File.Exists(_logoFilePath))
             {
-                var pathBuf = new StringBuilder(exePath, 260);
-                ushort iconIndex = 0;
-                var hIcon = ExtractAssociatedIconW(IntPtr.Zero, pathBuf, ref iconIndex);
-                if (hIcon != IntPtr.Zero)
-                {
-                    _trayIconHandle = hIcon;
-                    _ownsTrayIcon = true;
-                    return;
-                }
+                _logoFilePath = EnsureToastLogoFile();
             }
+
+            if (!string.IsNullOrWhiteSpace(_logoFilePath) && File.Exists(_logoFilePath))
+            {
+                builder.AddAppLogoOverride(new Uri(_logoFilePath), ToastGenericAppLogoCrop.Default);
+            }
+
+            builder.Show(toast =>
+            {
+                toast.Tag = forceTest ? "gcopilot-test" : $"gcopilot-{kind}";
+                toast.Group = "GCopilotUI";
+            });
         }
         catch
         {
-            // Fallback ke ikon default aplikasi Windows
+            // Bila WinRT toast gagal di host tertentu, matikan toast agar sesi tetap stabil dengan suara & taskbar flash
+            _toastAvailable = false;
         }
-
-        _trayIconHandle = LoadIconW(IntPtr.Zero, (IntPtr)32512);
-        _ownsTrayIcon = false;
     }
 
-    private static string TrimForNativeField(string? value, int maxLen)
+    private string? EnsureToastLogoFile()
+    {
+        try
+        {
+            var logoPath = Path.Combine(_dataDirectory, "appicon.png");
+            if (File.Exists(logoPath) && new FileInfo(logoPath).Length > 0)
+            {
+                return logoPath;
+            }
+
+            var uri = new Uri("avares://GCopilotUI/Assets/appicon.png");
+            if (!AssetLoader.Exists(uri))
+            {
+                return null;
+            }
+
+            Directory.CreateDirectory(_dataDirectory);
+            using var src = AssetLoader.Open(uri);
+            using var dst = File.Create(logoPath);
+            src.CopyTo(dst);
+            return logoPath;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string NormalizeToastText(string? value, string fallback, int maxLen)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
-            return " ";
+            return fallback;
         }
 
         var clean = value.Replace('\r', ' ').Replace('\n', ' ').Trim();

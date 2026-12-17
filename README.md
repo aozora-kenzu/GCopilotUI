@@ -2,7 +2,7 @@
 
 <img src="src/GCopilotUI.App/Assets/appicon.png" alt="GCopilotUI Logo" width="96" height="96" />
 
-<h1>GCopilotUI v1 (v1.0.5)</h1>
+<h1>GCopilotUI v1 (v1.0.6)</h1>
 
 <p><strong>Portable Windows Desktop GUI for GitHub Copilot CLI via Agent Client Protocol (ACP)</strong><br />
 Built with <strong>.NET 10</strong> + <strong>Avalonia UI 12</strong> &middot; Zero Edge / WebView2 Overhead &middot; Styled with Zed.dev Layout, GitHub Dark Palette &amp; Ioskeley Mono</p>
@@ -40,7 +40,7 @@ Built with <strong>.NET 10</strong> + <strong>Avalonia UI 12</strong> &middot; Z
 
 **GCopilotUI v1** is a fast, 100% portable Windows desktop GUI for running, configuring, and managing **GitHub Copilot CLI** without opening a terminal. Built natively on **.NET 10** and **Avalonia UI 12** (zero WebView2 / Electron overhead), it communicates directly with `copilot --acp --stdio` (and optional TCP `--port` mode) over the official **Agent Client Protocol (ACP)** inside a Zed-inspired **GitHub Dark** workspace.
 
-On every launch, **StartupPreflightService** asynchronously inspects your local `copilot.exe` binary, authentication state (OAuth in isolated `COPILOT_HOME`, Fine-Grained PAT, or BYOK), and PowerShell 7 (`pwsh`) availability — surfacing a one-click guided setup modal whenever prerequisites are missing. All settings, portable binaries, sessions, logs, and **Windows DPAPI** (`CurrentUser` scope) encrypted secrets live strictly inside `data/` alongside `GCopilotUI.exe` with zero Windows Registry or `%AppData%` writes.
+On every launch, **StartupPreflightService** asynchronously inspects your local `copilot.exe` binary, authentication state (OAuth in isolated `COPILOT_HOME`, Fine-Grained PAT, or BYOK), and PowerShell 7 (`pwsh`) availability — surfacing a one-click guided setup modal whenever prerequisites are missing. All settings, portable binaries, sessions, pasted images, logs, and **Windows DPAPI** (`CurrentUser` scope) encrypted secrets live strictly inside `data/` alongside `GCopilotUI.exe` — zero installer required.
 
 ---
 
@@ -69,9 +69,9 @@ On every launch, **StartupPreflightService** asynchronously inspects your local 
 - **Full ACP Streaming, Local Permissions & Usage Card**
   Handles JSON-RPC 2.0 NDJSON streams (`agent_message_chunk`, `agent_thought_chunk`, `tool_call`, `tool_call_update`, `plan`, `available_commands_update`) with live `/` slash-command autocomplete, Markdown code-block copying, a composer **Local Permissions** dropdown (`Request Review` / `Auto` / `Turbo` with `From settings` indicator), and a VS Code-style **Credits & Usage** popover fed by `/usage`.
 - **Antigravity Split Sidebar, Project Selector & Smart Auto-Grow Composer**
-  Collapsible left sidebar (`Ctrl+B`) separating **Projects** (per-folder session trees) from standalone **Chats** (`No Project`), inline **Project Selector Pill** (`Projects` / `New Project` / `No Project`) with Git branch, **Open in Explorer**, **Open terminal here** (`wt.exe` / `pwsh.exe`), and instructions preview, compact 1-line auto-grow composer (`Enter` to send, `Shift+Enter` for newline with **Automatic Lists / Auto-Numbering**), floating popovers without layout push (`+` code/text files, ACP multimodal `image` blocks, `--add-dir` folders, `/` commands, **Local Permissions**, and `/usage` card), plus native **Drag & Drop** support.
-- **Clean Tabless Shell, Unified Settings Modal, GitHub Avatars & Secret-Redacted Live Logs**
-  Frameless custom titlebar with sidebar toggle, status badges, and **Live Logs** drawer toggle — free of cluttered top tabs — plus a dedicated **Settings & Configuration** modal (`General`, `MCP & Tools`, `Runtime & Auth`) opened from the sidebar, live GitHub profile avatars cached locally for `YOU` alongside a GitHub mark for `COPILOT`, non-blocking icon-only tooltips, `IoskeleyMono` typography, and persistent `data/window-state.json`.
+  Collapsible left sidebar (`Ctrl+B`) separating **Projects** (per-folder session trees, collapsed by default with a **Collapse all projects** button) from standalone **Chats** (`No Project`), inline **Project Selector Pill** (`Projects` / `New Project` / `No Project`) with Git branch, **Open in Explorer**, **Open terminal here** (`wt.exe` / `pwsh.exe`), and instructions preview, compact 1-line auto-grow composer (`Enter` to send, `Shift+Enter` for newline with **Automatic Lists / Auto-Numbering**, `Ctrl+V` clipboard image paste saved to `data/pasted-images/`), floating popovers that close on outside clicks (`+` code/text files, ACP multimodal `image` blocks, `--add-dir` folders, `/` commands, **Local Permissions**, and `/usage` card), plus native **Drag & Drop** support.
+- **Clean Tabless Shell, Windows Toast Alerts, GitHub Avatars & Secret-Redacted Live Logs**
+  Frameless custom titlebar with sidebar toggle, status & update badges, and **Live Logs** drawer toggle — free of cluttered top tabs — plus a dedicated **Settings & Configuration** modal (`General`, `MCP & Tools`, `Runtime & Auth`) with 1-click SHA-256 verified **Update & Restart**, clickable **Windows Toast Notifications** (Notification Center with `GCopilotUI` app logo, custom `notification.wav` chimes, and taskbar flash), live GitHub profile avatars cached locally for `YOU` alongside a GitHub mark for `COPILOT`, non-blocking icon-only tooltips, `IoskeleyMono` typography, and persistent `data/window-state.json`.
 
 ---
 
@@ -82,18 +82,18 @@ On every launch, **StartupPreflightService** asynchronously inspects your local 
 | **Startup Preflight** | Async non-blocking check for `copilot.exe`, active auth (`OAuth` / `PAT` / `BYOK`), and `pwsh`; `SetupChecklistModal` + `Chat` status banner + titlebar **Re-check** |
 | **Binary & Runtime Manager** | Priority binary resolution (`data/bin/copilot.exe` -> custom path -> PATH/WinGet/npm), 1-click portable download with `SHA256SUMS.txt` verification, Start / Restart / Stop ACP engine (`stdio` or TCP `--port`) |
 | **Authentication & Secrets** | Headless GitHub Device Flow, DPAPI-encrypted Fine-Grained PAT (`GH_TOKEN`) & BYOK (`COPILOT_PROVIDER_*`), environment-only secret injection, automatic `SecretMasker` redaction |
-| **ACP Chat & Composer** | Real-time streaming responses, collapsible thinking blocks, live tool cards, agent plan steps, `/` slash-command picker, auto-grow composer (`Enter` send / `Shift+Enter` newline), `+` attach menu (Files, ACP multimodal Images, `--add-dir` Folders), Drag & Drop, **Local Permissions** (`Request Review` / `Auto` / `Turbo`), and `/usage` Credits card |
+| **ACP Chat & Composer** | Real-time streaming responses, collapsible thinking blocks, collapsible activity tree, agent plan steps, `/` slash-command picker, auto-grow composer (`Enter` send / `Shift+Enter` newline / `Ctrl+V` image paste), `+` attach menu (Files, ACP multimodal Images, `--add-dir` Folders), Drag & Drop, outside-click popovers, **Local Permissions** (`Request Review` / `Auto` / `Turbo`), and `/usage` Credits card |
 | **Projects & Split Sidebar** | Collapsible Antigravity-style sidebar (`Ctrl+B`) separating **Projects** (per-folder trees) and **Chats** (`No Project`), inline composer **Project Selector**, Git branch detection, `.github/copilot-instructions.md` & `AGENTS.md` preview, and Markdown export |
 | **MCP & Tool Controls** | Visual CRUD editor for `data/copilot-home/mcp-config.json` (`LocalStdio`, `Http`, & `Sse`), `--available-tools` allowlist, `--excluded-tools` denylist, `--sandbox` toggle |
-| **Portability & Updates** | Strictly self-contained `data/` folder (zero Registry, zero `%AppData%`), screen-validated `window-state.json`, GitHub Releases update check (`GitHubUpdateService`) |
+| **Portability, Alerts & Updates** | Self-contained `data/` folder, screen-validated `window-state.json`, clickable Windows Toast Notifications with app logo & custom WAV chimes, and SHA-256 verified **Update & Restart** (`GitHubUpdateService`) |
 
 ---
 
 ## Portable Setup & Directory Layout
 
-Download either the standalone `GCopilotUI.exe` or the portable `GCopilotUI-v1.0.5-win-x64-portable.zip` archive from the [Releases](https://github.com/aozora-kenzu/GCopilotUI/releases) page (verify integrity via `GCopilotUI.exe.sha256` / `.zip.sha256`) and place `GCopilotUI.exe` in any writable folder (e.g., `D:\Tools\GCopilotUI\`).
+Download either the standalone `GCopilotUI.exe` or the portable `GCopilotUI-v1.0.6-win-x64-portable.zip` archive from the [Releases](https://github.com/aozora-kenzu/GCopilotUI/releases) page (verify integrity via `GCopilotUI.exe.sha256` / `.zip.sha256`) and place `GCopilotUI.exe` in any writable folder (e.g., `D:\Tools\GCopilotUI\`).
 
-All binaries, Copilot CLI state, DPAPI-encrypted secrets, sessions, window geometry, and logs remain strictly inside `data/` next to `GCopilotUI.exe` — with **zero** Windows Registry writes and **zero** `%AppData%` footprint. Every `copilot.exe` process receives `COPILOT_HOME=<exe_dir>\data\copilot-home` and `COPILOT_AUTO_UPDATE=false`:
+All binaries, Copilot CLI state, DPAPI-encrypted secrets, sessions, pasted images, window geometry, and logs remain strictly inside `data/` next to `GCopilotUI.exe` — zero installer required. Every `copilot.exe` process receives `COPILOT_HOME=<exe_dir>\data\copilot-home` and `COPILOT_AUTO_UPDATE=false`:
 
 ```text
 GCopilotUI/
@@ -102,6 +102,7 @@ GCopilotUI/
     ├── bin/
     │   └── copilot.exe        # Portable GitHub Copilot CLI binary (SHA-256 verified)
     ├── copilot-home/          # Isolated COPILOT_HOME state & mcp-config.json
+    ├── pasted-images/         # Clipboard images pasted via Ctrl+V
     ├── settings.json          # App preferences, workspaces, tool filters & approval policy
     ├── secrets.dat            # Windows DPAPI (CurrentUser) encrypted PAT / BYOK credentials
     ├── window-state.json      # Persisted window size, position & Maximized state
@@ -114,7 +115,7 @@ GCopilotUI/
 ## Build, Test & Publish from Source
 
 ### Prerequisites
-- [Windows 10 / 11 (x64)](https://www.microsoft.com/windows)
+- [Windows 10 (1903+) / 11 (x64)](https://www.microsoft.com/windows)
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 
 ### Quick Build & Test (`build.bat`)
@@ -145,7 +146,7 @@ GCopilotUI/
 │   ├── GCopilotUI.Core/         # Pure .NET 10 services: ACP NDJSON parser & client, preflight, DPAPI, binary/auth/MCP/session/workspace managers
 │   └── GCopilotUI.App/          # Avalonia UI 12 MVVM app, GitHub Dark theme, embedded IoskeleyMono font & 41 Hugeicons SVGs
 ├── tests/
-│   └── GCopilotUI.Core.Tests/   # Offline xUnit verification suite (79 deterministic tests)
+│   └── GCopilotUI.Core.Tests/   # Offline xUnit verification suite (83 deterministic tests)
 └── scripts/
     ├── generate-icon.ps1        # Programmatic multi-size icon.ico & appicon.png generator
     └── publish.ps1              # Single-file win-x64 release publisher + SHA-256 generator

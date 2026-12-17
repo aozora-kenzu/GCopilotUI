@@ -28,6 +28,7 @@ public sealed class PortableStorageService
         CopilotHomeDirectory = Path.Combine(DataDirectory, "copilot-home");
         SessionsDirectory = Path.Combine(DataDirectory, "sessions");
         LogsDirectory = Path.Combine(DataDirectory, "logs");
+        PastedImagesDirectory = Path.Combine(DataDirectory, "pasted-images");
 
         SettingsFilePath = Path.Combine(DataDirectory, "settings.json");
         SecretsFilePath = Path.Combine(DataDirectory, "secrets.dat");
@@ -42,6 +43,7 @@ public sealed class PortableStorageService
     public string CopilotHomeDirectory { get; }
     public string SessionsDirectory { get; }
     public string LogsDirectory { get; }
+    public string PastedImagesDirectory { get; }
     public string SettingsFilePath { get; }
     public string SecretsFilePath { get; }
     public string WindowStateFilePath { get; }
