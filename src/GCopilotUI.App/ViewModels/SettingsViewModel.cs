@@ -5,7 +5,7 @@ using GCopilotUI.Core.Services;
 
 namespace GCopilotUI.App.ViewModels;
 
-// ViewModel untuk tab Settings (approval policy, startup guided check, default model/effort, transport, data dir, update & About)
+// ViewModel untuk tab Settings (approval policy, startup guided check, animasi, default model/effort, transport, data dir, update & About)
 public sealed partial class SettingsViewModel : ObservableObject
 {
     public static string CurrentAppVersion => AppVersionInfo.CurrentVersion;
@@ -15,13 +15,16 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly Func<AppSettings> _getSettings;
     private readonly Action<AppSettings> _saveSettings;
     private readonly Action<ToolApprovalPolicy> _applyApprovalPolicy;
+    private readonly Action<bool, bool> _applyAnimationPreferences;
     private readonly Action _onSettingsSaved;
     private readonly Action _openAboutModal;
     private readonly Action<string, string, ToastKind> _showToast;
     private readonly Action _testNotification;
+    private readonly Action _prepareForRestart;
     private readonly Action _requestAppExit;
 
     private AppUpdateCheckResult? _latestUpdateResult;
+    private bool _isLoadingSettings;
 
     [ObservableProperty] private ToolApprovalPolicy _approvalPolicy = ToolApprovalPolicy.AskEveryTime;
     [ObservableProperty] private AcpTransportMode _transportMode = AcpTransportMode.Stdio;
@@ -33,6 +36,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _enableDesktopNotifications = true;
     [ObservableProperty] private bool _enableNotificationSound = true;
     [ObservableProperty] private bool _notifyOnlyWhenUnfocused = true;
+    [ObservableProperty] private bool _forceSmoothAnimations = true;
+    [ObservableProperty] private bool _reducedMotion;
     [ObservableProperty] private bool _autoCheckUpdatesOnStartup = true;
     [ObservableProperty] private bool _isCheckingUpdate;
     [ObservableProperty] private bool _isUpdatingApp;
@@ -46,10 +51,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         Func<AppSettings> getSettings,
         Action<AppSettings> saveSettings,
         Action<ToolApprovalPolicy> applyApprovalPolicy,
+        Action<bool, bool> applyAnimationPreferences,
         Action onSettingsSaved,
         Action openAboutModal,
         Action<string, string, ToastKind> showToast,
         Action testNotification,
+        Action prepareForRestart,
         Action requestAppExit)
     {
         _storage = storage;
@@ -57,10 +64,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         _getSettings = getSettings;
         _saveSettings = saveSettings;
         _applyApprovalPolicy = applyApprovalPolicy;
+        _applyAnimationPreferences = applyAnimationPreferences;
         _onSettingsSaved = onSettingsSaved;
         _openAboutModal = openAboutModal;
         _showToast = showToast;
         _testNotification = testNotification;
+        _prepareForRestart = prepareForRestart;
         _requestAppExit = requestAppExit;
     }
 
@@ -90,20 +99,99 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnTransportModeChanged(AcpTransportMode value) => OnPropertyChanged(nameof(IsTcpTransport));
     partial void OnLatestReleaseUrlChanged(string value) => OnPropertyChanged(nameof(HasReleaseUrl));
 
+    partial void OnForceSmoothAnimationsChanged(bool value)
+    {
+        if (_isLoadingSettings)
+        {
+            return;
+        }
+
+        var (nextForce, nextReduced) = AnimationPolicyHelper.ApplyForceSmoothToggle(value, ReducedMotion);
+        _isLoadingSettings = true;
+        try
+        {
+            ForceSmoothAnimations = nextForce;
+            ReducedMotion = nextReduced;
+        }
+        finally
+        {
+            _isLoadingSettings = false;
+        }
+
+        PersistAndApplyAnimationSettings();
+    }
+
+    partial void OnReducedMotionChanged(bool value)
+    {
+        if (_isLoadingSettings)
+        {
+            return;
+        }
+
+        var (nextForce, nextReduced) = AnimationPolicyHelper.ApplyReducedMotionToggle(value, ForceSmoothAnimations);
+        _isLoadingSettings = true;
+        try
+        {
+            ForceSmoothAnimations = nextForce;
+            ReducedMotion = nextReduced;
+        }
+        finally
+        {
+            _isLoadingSettings = false;
+        }
+
+        PersistAndApplyAnimationSettings();
+    }
+
+    partial void OnAutoCheckUpdatesOnStartupChanged(bool value)
+    {
+        if (_isLoadingSettings)
+        {
+            return;
+        }
+
+        var s = _getSettings();
+        s.AutoCheckUpdatesOnStartup = value;
+        _saveSettings(s);
+    }
+
+    private void PersistAndApplyAnimationSettings()
+    {
+        var s = _getSettings();
+        s.ForceSmoothAnimations = ForceSmoothAnimations;
+        s.ReducedMotion = ReducedMotion;
+        _saveSettings(s);
+        _applyAnimationPreferences(ForceSmoothAnimations, ReducedMotion);
+    }
+
     public void LoadFromSettings()
     {
         var s = _getSettings();
-        ApprovalPolicy = s.ApprovalPolicy;
-        TransportMode = s.TransportMode;
-        TcpPortText = Math.Clamp(s.TcpPort, 1024, 65535).ToString();
-        DefaultModel = s.DefaultModel;
-        DefaultReasoningEffort = string.IsNullOrWhiteSpace(s.DefaultReasoningEffort) ? "medium" : s.DefaultReasoningEffort;
-        ShowSetupModalOnStartup = s.ShowSetupModalOnStartup;
-        AutoStartEngineWhenReady = s.AutoStartEngineWhenReady;
-        EnableDesktopNotifications = s.EnableDesktopNotifications;
-        EnableNotificationSound = s.EnableNotificationSound;
-        NotifyOnlyWhenUnfocused = s.NotifyOnlyWhenUnfocused;
-        AutoCheckUpdatesOnStartup = s.AutoCheckUpdatesOnStartup;
+        AnimationPolicyHelper.Normalize(s);
+
+        _isLoadingSettings = true;
+        try
+        {
+            ApprovalPolicy = s.ApprovalPolicy;
+            TransportMode = s.TransportMode;
+            TcpPortText = Math.Clamp(s.TcpPort, 1024, 65535).ToString();
+            DefaultModel = s.DefaultModel;
+            DefaultReasoningEffort = string.IsNullOrWhiteSpace(s.DefaultReasoningEffort) ? "medium" : s.DefaultReasoningEffort;
+            ShowSetupModalOnStartup = s.ShowSetupModalOnStartup;
+            AutoStartEngineWhenReady = s.AutoStartEngineWhenReady;
+            EnableDesktopNotifications = s.EnableDesktopNotifications;
+            EnableNotificationSound = s.EnableNotificationSound;
+            NotifyOnlyWhenUnfocused = s.NotifyOnlyWhenUnfocused;
+            ForceSmoothAnimations = s.ForceSmoothAnimations;
+            ReducedMotion = s.ReducedMotion;
+            AutoCheckUpdatesOnStartup = s.AutoCheckUpdatesOnStartup;
+        }
+        finally
+        {
+            _isLoadingSettings = false;
+        }
+
+        _applyAnimationPreferences(ForceSmoothAnimations, ReducedMotion);
     }
 
     [RelayCommand]
@@ -136,10 +224,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.EnableDesktopNotifications = EnableDesktopNotifications;
         s.EnableNotificationSound = EnableNotificationSound;
         s.NotifyOnlyWhenUnfocused = NotifyOnlyWhenUnfocused;
+        s.ForceSmoothAnimations = ForceSmoothAnimations;
+        s.ReducedMotion = ReducedMotion;
         s.AutoCheckUpdatesOnStartup = AutoCheckUpdatesOnStartup;
+        AnimationPolicyHelper.Normalize(s);
 
         _saveSettings(s);
         _applyApprovalPolicy(s.ApprovalPolicy);
+        _applyAnimationPreferences(s.ForceSmoothAnimations, s.ReducedMotion);
         _onSettingsSaved();
         _showToast("Settings Saved", "Portable settings saved to data/settings.json.", ToastKind.Success);
     }
@@ -210,6 +302,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             var stagedExe = await _updateService.DownloadAndVerifyUpdateAsync(update, updatesDir, progress).ConfigureAwait(true);
 
             UpdateStatusMessage = $"Applying update v{update.LatestVersion} and restarting...";
+            // Lepaskan mutex single-instance sebelum menutup aplikasi agar proses baru tidak pernah terblokir
+            _prepareForRestart();
             GitHubUpdateService.LaunchSelfReplaceUpdater(updatesDir, Environment.ProcessId, currentExe, stagedExe);
             _requestAppExit();
         }

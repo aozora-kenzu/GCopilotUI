@@ -37,7 +37,9 @@ public sealed class PortableStorageTests : IDisposable
             TransportMode = AcpTransportMode.Tcp,
             TcpPort = 4123,
             ShowSetupModalOnStartup = false,
-            EnableSandbox = true
+            EnableSandbox = true,
+            ForceSmoothAnimations = false,
+            ReducedMotion = true
         };
 
         storage.SaveSettings(original);
@@ -50,6 +52,8 @@ public sealed class PortableStorageTests : IDisposable
         Assert.Equal(4123, loaded.TcpPort);
         Assert.False(loaded.ShowSetupModalOnStartup);
         Assert.True(loaded.EnableSandbox);
+        Assert.False(loaded.ForceSmoothAnimations);
+        Assert.True(loaded.ReducedMotion);
 
         // Uji fallback aman saat settings.json rusak
         File.WriteAllText(storage.SettingsFilePath, "{ broken json");

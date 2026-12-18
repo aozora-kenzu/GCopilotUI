@@ -65,6 +65,22 @@
         </StackPanel>
       </Border>
 
+      <!-- Animasi & Gerakan UI (ForceSmoothAnimations / ReducedMotion saling eksklusif, berlaku instan) -->
+      <Border Classes="gh-card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="Animations &amp; Motion" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+          <TextBlock Text="Keep UI animations and activity spinners smooth even when Windows Animation effects are disabled. Changes take effect immediately without restarting."
+                     FontSize="11.5" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+
+          <StackPanel Spacing="6">
+            <CheckBox IsChecked="{Binding ForceSmoothAnimations, Mode=TwoWay}"
+                      Content="Force smooth animations (override Windows Animation effects Off)" />
+            <CheckBox IsChecked="{Binding ReducedMotion, Mode=TwoWay}"
+                      Content="Reduced motion (disable UI animations and spinners)" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
       <!-- Lokasi Portable Data -->
       <Border Classes="gh-card">
         <StackPanel Spacing="10">

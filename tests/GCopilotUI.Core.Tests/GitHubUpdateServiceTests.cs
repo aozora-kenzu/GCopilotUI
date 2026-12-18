@@ -107,7 +107,7 @@ public sealed class GitHubUpdateServiceTests : IDisposable
     }
 
     [Fact]
-    public void BuildSelfReplaceScript_ContainsPidReplaceAndRelaunchCommands()
+    public void BuildSelfReplaceScript_ContainsPidBackupRollbackAndRelaunchCommands()
     {
         var script = GitHubUpdateService.BuildSelfReplaceScript(
             4242,
@@ -117,8 +117,13 @@ public sealed class GitHubUpdateServiceTests : IDisposable
         Assert.Contains("TARGET_PID=4242", script);
         Assert.Contains(@"CUR_EXE=D:\Apps\GCopilotUI\GCopilotUI.exe", script);
         Assert.Contains(@"NEW_EXE=D:\Apps\GCopilotUI\data\updates\GCopilotUI-v1.0.4.exe.new", script);
-        Assert.Contains("move /Y", script);
-        Assert.Contains("start \"\" \"%CUR_EXE%\"", script);
+        Assert.Contains("BAK_EXE=%CUR_EXE%.bak", script);
+        Assert.Contains(":backup_exe", script);
+        Assert.Contains(":rollback", script);
+        Assert.Contains("move /Y \"%CUR_EXE%\" \"%BAK_EXE%\"", script);
+        Assert.Contains("move /Y \"%NEW_EXE%\" \"%CUR_EXE%\"", script);
+        Assert.Contains("move /Y \"%BAK_EXE%\" \"%CUR_EXE%\"", script);
+        Assert.Contains("start \"\" \"%CUR_EXE%\" --post-update", script);
         Assert.All(script, static c => Assert.True(c <= 127));
     }
 

@@ -116,7 +116,7 @@
                                   ToolTip.Tip="Remove project from list"
                                   Command="{Binding $parent[UserControl].DataContext.RemoveProjectCommand}"
                                   CommandParameter="{Binding WorkspaceId}">
-                            <ctrl:SvgIcon IconName="x" Width="11" Height="11" Foreground="{StaticResource TextMutedBrush}" />
+                            <ctrl:SvgIcon IconName="x" Width="11" Height="11" Foreground="{StaticResource AccentRedBrush}" />
                           </Button>
                         </Grid>
                       </Border>
@@ -160,7 +160,7 @@
                                         ToolTip.Tip="Delete session"
                                         Command="{Binding $parent[UserControl].DataContext.DeleteSessionCommand}"
                                         CommandParameter="{Binding Id}">
-                                  <ctrl:SvgIcon IconName="trash" Width="11" Height="11" Foreground="{StaticResource TextMutedBrush}" />
+                                  <ctrl:SvgIcon IconName="trash" Width="11" Height="11" Foreground="{StaticResource AccentRedBrush}" />
                                 </Button>
                               </Grid>
                             </Border>
@@ -232,7 +232,7 @@
                                 ToolTip.Tip="Delete session"
                                 Command="{Binding $parent[UserControl].DataContext.DeleteSessionCommand}"
                                 CommandParameter="{Binding Id}">
-                          <ctrl:SvgIcon IconName="trash" Width="11" Height="11" Foreground="{StaticResource TextMutedBrush}" />
+                          <ctrl:SvgIcon IconName="trash" Width="11" Height="11" Foreground="{StaticResource AccentRedBrush}" />
                         </Button>
                       </Grid>
                     </Border>
@@ -979,7 +979,7 @@
                                 ToolTip.Tip="Remove attachment"
                                 Command="{Binding $parent[UserControl].DataContext.RemoveAttachedItemCommand}"
                                 CommandParameter="{Binding}">
-                          <ctrl:SvgIcon IconName="x" Width="11" Height="11" Foreground="{StaticResource TextMutedBrush}" />
+                          <ctrl:SvgIcon IconName="x" Width="11" Height="11" Foreground="{StaticResource AccentRedBrush}" />
                         </Button>
                       </StackPanel>
                     </Border>

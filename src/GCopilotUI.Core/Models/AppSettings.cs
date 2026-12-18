@@ -76,4 +76,10 @@ public sealed class AppSettings
 
     // Otomatis memeriksa pembaruan aplikasi GCopilotUI saat startup
     public bool AutoCheckUpdatesOnStartup { get; set; } = true;
+
+    // Paksa animasi & transisi UI tetap mulus meski Windows Animation effects dimatikan (default aktif, mutually exclusive dengan ReducedMotion)
+    public bool ForceSmoothAnimations { get; set; } = true;
+
+    // Nonaktifkan animasi UI secara eksplisit (mutually exclusive dengan ForceSmoothAnimations)
+    public bool ReducedMotion { get; set; } = false;
 }

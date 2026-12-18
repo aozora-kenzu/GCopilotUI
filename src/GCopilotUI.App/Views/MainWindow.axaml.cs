@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -39,6 +40,7 @@ public partial class MainWindow : Window
 
         WirePlatformDelegates();
         ApplySavedWindowState();
+        ApplyAnimationPreferences(_vm.CurrentSettings.ForceSmoothAnimations, _vm.CurrentSettings.ReducedMotion);
 
         PropertyChanged += OnWindowPropertyChanged;
         PositionChanged += OnWindowPositionChanged;
@@ -150,6 +152,7 @@ public partial class MainWindow : Window
             _desktopNotifications?.Notify(this, _vm.CurrentSettings, title, message, kind, forceTest);
         _vm.PasteClipboardImages = () =>
             WindowsClipboardImageService.TryExtractImages(_storage.PastedImagesDirectory);
+        _vm.ApplyAnimationPreferences = ApplyAnimationPreferences;
         _vm.RequestWindowClose = Close;
     }
 
@@ -373,6 +376,47 @@ public partial class MainWindow : Window
     {
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     }
+
+    public void OnSecondInstanceActivated()
+    {
+        BringWindowToFront();
+        _vm?.ShowToast("Already Running", "GCopilotUI is already running in this portable folder.", ToastKind.Info);
+    }
+
+    private void ApplyAnimationPreferences(bool forceSmoothAnimations, bool reducedMotion)
+    {
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            var osAnimationsEnabled = QueryWindowsAnimationsEnabled();
+            var shouldAnimate = AnimationPolicyHelper.ShouldEnableAnimations(
+                forceSmoothAnimations,
+                reducedMotion,
+                osAnimationsEnabled);
+            Classes.Set("reduced-motion", !shouldAnimate);
+        });
+    }
+
+    private static bool QueryWindowsAnimationsEnabled()
+    {
+        try
+        {
+            const uint spiGetClientAreaAnimation = 0x1042;
+            if (SystemParametersInfoW(spiGetClientAreaAnimation, 0, out var enabled, 0))
+            {
+                return enabled;
+            }
+        }
+        catch
+        {
+            // Fallback aman bila API Win32 tidak tersedia
+        }
+
+        return true;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SystemParametersInfoW(uint uiAction, uint uiParam, [MarshalAs(UnmanagedType.Bool)] out bool pvParam, uint fWinIni);
 
     private void BringWindowToFront()
     {

@@ -73,7 +73,13 @@ public sealed class PortableStorageService
             {
                 var json = File.ReadAllText(SettingsFilePath, Encoding.UTF8);
                 var parsed = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
-                return parsed ?? new AppSettings();
+                if (parsed is not null)
+                {
+                    AnimationPolicyHelper.Normalize(parsed);
+                    return parsed;
+                }
+
+                return new AppSettings();
             }
             catch
             {

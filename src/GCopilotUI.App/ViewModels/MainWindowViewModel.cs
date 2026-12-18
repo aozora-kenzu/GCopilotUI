@@ -151,6 +151,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             () => _settings,
             SaveSettings,
             policy => _acpClient.UpdateApprovalPolicy(policy),
+            (forceSmooth, reducedMotion) => ApplyAnimationPreferences?.Invoke(forceSmooth, reducedMotion),
             () => Chat.SyncFromSettings(),
             () => IsAboutModalOpen = true,
             ShowToast,
@@ -159,6 +160,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 "Desktop notification and chime sound are working.",
                 DesktopNotificationKind.Completed,
                 true),
+            () => PrepareForRestart?.Invoke(),
             () => Dispatcher.UIThread.Post(() => RequestWindowClose?.Invoke()));
 
         _acpClient.StateChanged += OnAcpStateChanged;
@@ -193,10 +195,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public Func<IReadOnlyList<string>>? PasteClipboardImages { get; set; }
     public Func<string, string, string, Task<string?>>? SaveTextFileDialogAsync { get; set; }
     public Action<string, string, DesktopNotificationKind, bool>? NotifyDesktop { get; set; }
+    public Action<bool, bool>? ApplyAnimationPreferences { get; set; }
+    public Action? PrepareForRestart { get; set; }
     public Action? RequestWindowClose { get; set; }
 
     public string AppVersionDisplay => $"v{AppVersionInfo.CurrentVersion}";
-    public string AboutSubtitleDisplay => $"v{AppVersionInfo.CurrentVersion} — Portable GitHub Copilot CLI Desktop GUI";
+    public string AboutSubtitleDisplay => "Portable Windows Desktop GUI for GitHub Copilot CLI via ACP";
+    public string AboutStackDisplay => ".NET 10 · Avalonia UI 12 · CommunityToolkit.Mvvm";
+    public string AppFolderPath => Path.TrimEndingDirectorySeparator(Path.GetFullPath(_storage.BaseDirectory));
+    public string DataFolderPath => Path.TrimEndingDirectorySeparator(Path.GetFullPath(_storage.DataDirectory));
     public bool HasAnyModalOpen => IsSetupModalOpen || IsAboutModalOpen || IsConfirmModalOpen || IsDeviceLoginModalOpen || IsSettingsModalOpen;
     public bool IsGeneralSection => ActiveSettingsSection == SettingsSection.General;
     public bool IsMcpToolsSection => ActiveSettingsSection == SettingsSection.McpTools;
@@ -442,6 +449,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(url))
         {
             OpenUrlInDefaultBrowser(url);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenRuntimeFolder(string? folderPath)
+    {
+        if (!string.IsNullOrWhiteSpace(folderPath))
+        {
+            OpenPathInExplorer(folderPath);
         }
     }
 

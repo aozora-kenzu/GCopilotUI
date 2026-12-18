@@ -28,7 +28,11 @@ public partial class App : Application
             var preflightService = new StartupPreflightService(binaryService, authService, logger);
             var mcpConfigService = new McpConfigService(storage, logger);
             var acpClient = new AcpClientService(authService, mcpConfigService, logger);
-            AppDomain.CurrentDomain.ProcessExit += (_, _) => acpClient.KillProcessImmediate();
+            AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+            {
+                acpClient.KillProcessImmediate();
+                Program.ReleaseInstanceGuard();
+            };
             var workspaceService = new WorkspaceService();
             var sessionStore = new SessionStoreService(storage);
             var updateService = new GitHubUpdateService();
@@ -43,9 +47,17 @@ public partial class App : Application
                 workspaceService,
                 mcpConfigService,
                 sessionStore,
-                updateService);
+                updateService)
+            {
+                PrepareForRestart = Program.ReleaseInstanceGuard
+            };
 
-            desktop.MainWindow = new MainWindow(mainVm, storage);
+            var mainWindow = new MainWindow(mainVm, storage);
+            desktop.MainWindow = mainWindow;
+            desktop.ShutdownRequested += (_, _) => Program.ReleaseInstanceGuard();
+
+            // Dengarkan sinyal aktivasi jika pengguna membuka instance kedua pada folder portable yang sama
+            Program.InstanceGuard?.StartActivationListener(() => mainWindow.OnSecondInstanceActivated());
         }
 
         base.OnFrameworkInitializationCompleted();

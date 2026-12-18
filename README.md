@@ -2,7 +2,7 @@
 
 <img src="src/GCopilotUI.App/Assets/appicon.png" alt="GCopilotUI Logo" width="96" height="96" />
 
-<h1>GCopilotUI v1 (v1.0.6)</h1>
+<h1>GCopilotUI v1 (v1.0.7)</h1>
 
 <p><strong>Portable Windows Desktop GUI for GitHub Copilot CLI via Agent Client Protocol (ACP)</strong><br />
 Built with <strong>.NET 10</strong> + <strong>Avalonia UI 12</strong> &middot; Zero Edge / WebView2 Overhead &middot; Styled with Zed.dev Layout, GitHub Dark Palette &amp; Ioskeley Mono</p>
@@ -85,13 +85,13 @@ On every launch, **StartupPreflightService** asynchronously inspects your local 
 | **ACP Chat & Composer** | Real-time streaming responses, collapsible thinking blocks, collapsible activity tree, agent plan steps, `/` slash-command picker, auto-grow composer (`Enter` send / `Shift+Enter` newline / `Ctrl+V` image paste), `+` attach menu (Files, ACP multimodal Images, `--add-dir` Folders), Drag & Drop, outside-click popovers, **Local Permissions** (`Request Review` / `Auto` / `Turbo`), and `/usage` Credits card |
 | **Projects & Split Sidebar** | Collapsible Antigravity-style sidebar (`Ctrl+B`) separating **Projects** (per-folder trees) and **Chats** (`No Project`), inline composer **Project Selector**, Git branch detection, `.github/copilot-instructions.md` & `AGENTS.md` preview, and Markdown export |
 | **MCP & Tool Controls** | Visual CRUD editor for `data/copilot-home/mcp-config.json` (`LocalStdio`, `Http`, & `Sse`), `--available-tools` allowlist, `--excluded-tools` denylist, `--sandbox` toggle |
-| **Portability, Alerts & Updates** | Self-contained `data/` folder, screen-validated `window-state.json`, clickable Windows Toast Notifications with app logo & custom WAV chimes, and SHA-256 verified **Update & Restart** (`GitHubUpdateService`) |
+| **Portability, Alerts & Updates** | Self-contained `data/` folder, per-folder single-instance named mutex, screen-validated `window-state.json`, `ForceSmoothAnimations` / `ReducedMotion` toggles, clickable Windows Toast Notifications with app logo & custom WAV chimes, and SHA-256 verified **Update & Restart** with `.bak` rollback (`GitHubUpdateService`) |
 
 ---
 
 ## Portable Setup & Directory Layout
 
-Download either the standalone `GCopilotUI.exe` or the portable `GCopilotUI-v1.0.6-win-x64-portable.zip` archive from the [Releases](https://github.com/aozora-kenzu/GCopilotUI/releases) page (verify integrity via `GCopilotUI.exe.sha256` / `.zip.sha256`) and place `GCopilotUI.exe` in any writable folder (e.g., `D:\Tools\GCopilotUI\`).
+Download either the standalone `GCopilotUI.exe` or the portable `GCopilotUI-v1.0.7-win-x64-portable.zip` archive from the [Releases](https://github.com/aozora-kenzu/GCopilotUI/releases) page (verify integrity via `GCopilotUI.exe.sha256` / `.zip.sha256`) and place `GCopilotUI.exe` in any writable folder (e.g., `D:\Tools\GCopilotUI\`).
 
 All binaries, Copilot CLI state, DPAPI-encrypted secrets, sessions, pasted images, window geometry, and logs remain strictly inside `data/` next to `GCopilotUI.exe` — zero installer required. Every `copilot.exe` process receives `COPILOT_HOME=<exe_dir>\data\copilot-home` and `COPILOT_AUTO_UPDATE=false`:
 
@@ -146,7 +146,7 @@ GCopilotUI/
 │   ├── GCopilotUI.Core/         # Pure .NET 10 services: ACP NDJSON parser & client, preflight, DPAPI, binary/auth/MCP/session/workspace managers
 │   └── GCopilotUI.App/          # Avalonia UI 12 MVVM app, GitHub Dark theme, embedded IoskeleyMono font & 41 Hugeicons SVGs
 ├── tests/
-│   └── GCopilotUI.Core.Tests/   # Offline xUnit verification suite (83 deterministic tests)
+│   └── GCopilotUI.Core.Tests/   # Offline xUnit verification suite (86 deterministic tests)
 └── scripts/
     ├── generate-icon.ps1        # Programmatic multi-size icon.ico & appicon.png generator
     └── publish.ps1              # Single-file win-x64 release publisher + SHA-256 generator
