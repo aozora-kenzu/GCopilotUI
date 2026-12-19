@@ -92,7 +92,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _sessionStore = sessionStore;
         _updateService = updateService;
         _avatarService = new GitHubAvatarService(_storage);
-        _quotaService = new CopilotQuotaService(_logger);
+        _quotaService = new CopilotQuotaService(_logger, _authService);
 
         _settings = _storage.LoadSettings();
         IsLogDrawerOpen = _settings.ShowLiveLogsDrawer;
@@ -287,6 +287,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenUpdateSettings() => OpenSettingsModal("General");
+
+    public void KillEngineImmediate() => _acpClient.KillProcessImmediate();
 
     public async Task ShutdownAsync()
     {

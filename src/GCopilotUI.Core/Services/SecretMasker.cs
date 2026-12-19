@@ -79,8 +79,8 @@ public static partial class SecretMasker
     [GeneratedRegex(@"\bsk-(?:ant-|proj-)?[A-Za-z0-9_\-]{16,}\b", RegexOptions.Compiled)]
     private static partial Regex ApiKeyPrefixRegex();
 
-    // Header Authorization Bearer / Basic
-    [GeneratedRegex(@"(?i)\b(Bearer\s+|Basic\s+)([A-Za-z0-9\-._~+/]+=*)", RegexOptions.Compiled)]
+    // Header Authorization Bearer / Basic; token minimal 20 karakter agar kata biasa ("basic usage") tidak ikut ter-redaksi
+    [GeneratedRegex(@"(?i)\b(Bearer\s+|Basic\s+)([A-Za-z0-9\-._~+/]{20,}=*)", RegexOptions.Compiled)]
     private static partial Regex BearerTokenRegex();
 
     // Penetapan env variable sensitif seperti GH_TOKEN=..., GH_TOKEN="...", COPILOT_PROVIDER_API_KEY='...'

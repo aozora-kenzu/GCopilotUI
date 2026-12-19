@@ -169,13 +169,13 @@ public sealed class SessionStoreService
         ArgumentNullException.ThrowIfNull(session);
 
         var sb = new StringBuilder();
-        sb.AppendLine($"# {session.Title}");
+        sb.AppendLine($"# {SecretMasker.Mask(session.Title)}");
         sb.AppendLine();
-        sb.AppendLine($"- **Workspace:** `{session.WorkspacePath}`");
+        sb.AppendLine($"- **Workspace:** `{SecretMasker.Mask(session.WorkspacePath)}`");
         sb.AppendLine($"- **Updated:** {session.UpdatedAt.ToLocalTime():yyyy-MM-dd HH:mm:ss}");
         if (!string.IsNullOrWhiteSpace(session.Model))
         {
-            sb.AppendLine($"- **Model:** `{session.Model}`");
+            sb.AppendLine($"- **Model:** `{SecretMasker.Mask(session.Model)}`");
         }
         sb.AppendLine();
         sb.AppendLine("---");
@@ -195,7 +195,7 @@ public sealed class SessionStoreService
 
             if (msg.AttachedFiles.Count > 0)
             {
-                sb.AppendLine("**Attached files:** " + string.Join(", ", msg.AttachedFiles.Select(f => $"`{Path.GetFileName(f)}`")));
+                sb.AppendLine("**Attached files:** " + string.Join(", ", msg.AttachedFiles.Select(f => $"`{SecretMasker.Mask(Path.GetFileName(f))}`")));
                 sb.AppendLine();
             }
 
@@ -213,7 +213,7 @@ public sealed class SessionStoreService
             {
                 foreach (var tool in msg.ToolEvents)
                 {
-                    sb.AppendLine($"> **Tool:** `{tool.Title}` ({tool.Status})");
+                    sb.AppendLine($"> **Tool:** `{SecretMasker.Mask(tool.Title)}` ({tool.Status})");
                 }
                 sb.AppendLine();
             }
@@ -231,7 +231,7 @@ public sealed class SessionStoreService
         var exportsDir = Path.Combine(_storage.DataDirectory, "exports");
         Directory.CreateDirectory(exportsDir);
 
-        var safeTitle = SanitizeFileName(session.Title);
+        var safeTitle = SanitizeFileName(SecretMasker.Mask(session.Title));
         var targetPath = string.IsNullOrWhiteSpace(outputPath)
             ? Path.Combine(exportsDir, $"{safeTitle}-{DateTime.Now:yyyyMMdd-HHmmss}.md")
             : outputPath;
@@ -244,6 +244,14 @@ public sealed class SessionStoreService
     private string GetSessionFilePath(string sessionId)
     {
         var safeId = SanitizeFileName(sessionId);
+        // Bila sanitasi mengubah ID (karakter ilegal / dipotong), tambahkan hash ID asli agar tidak terjadi tabrakan nama file
+        var raw = sessionId.Trim();
+        if (!string.Equals(safeId, raw, StringComparison.Ordinal))
+        {
+            var hash = System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(raw));
+            safeId = $"{safeId}-{Convert.ToHexStringLower(hash)[..8]}";
+        }
+
         return Path.Combine(_storage.SessionsDirectory, $"{safeId}.json");
     }
 

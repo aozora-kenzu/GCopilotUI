@@ -22,6 +22,6 @@ public sealed class CopilotUsageInfo
     public bool HasInlineQuota => InlinePercentUsed.HasValue && !IsByok;
     public double InlineProgressValue => Math.Clamp(InlinePercentUsed ?? 0.0, 0.0, 100.0);
     public string FooterText => string.IsNullOrWhiteSpace(SourceLabel)
-        ? "Auto-refreshes via gh API when available, or Copilot CLI /usage."
+        ? "Auto-refreshes via GitHub API for the active account, or Copilot CLI /usage."
         : $"Source: {SourceLabel}";
 }

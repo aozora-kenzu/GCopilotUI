@@ -259,6 +259,99 @@ public sealed partial class CopilotAuthService : ICopilotAuthService
 
     public string? GetPat() => _secretStore.GetSecret(DpapiSecretStore.GitHubPatKey);
 
+    public string? GetPortableOAuthAccount() => DetectPortableOAuthSession();
+
+    public string? TryReadPortableOAuthToken()
+    {
+        var copilotHome = _storage.CopilotHomeDirectory;
+        if (!Directory.Exists(copilotHome))
+        {
+            return null;
+        }
+
+        var activeAccount = DetectPortableOAuthSession();
+        string? fallbackToken = null;
+
+        foreach (var fileName in new[] { "hosts.json", "auth.json", "oauth.json" })
+        {
+            var path = Path.Combine(copilotHome, fileName);
+            if (!File.Exists(path))
+            {
+                continue;
+            }
+
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8), JsoncReadOptions);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                // Format per-host: { "github.com": { "oauth_token": "...", "user": "..." } }
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                {
+                    if (prop.Value.ValueKind != JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+
+                    var token = ReadTokenField(prop.Value);
+                    if (string.IsNullOrWhiteSpace(token))
+                    {
+                        continue;
+                    }
+
+                    var user = ExtractLoginName(prop.Value);
+                    if (!string.IsNullOrWhiteSpace(activeAccount) &&
+                        string.Equals(user, activeAccount, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return token;
+                    }
+
+                    fallbackToken ??= token;
+                }
+
+                // Format datar: { "oauth_token": "...", "user": "..." }
+                var flatToken = ReadTokenField(doc.RootElement);
+                if (!string.IsNullOrWhiteSpace(flatToken))
+                {
+                    var flatUser = ExtractLoginName(doc.RootElement);
+                    if (!string.IsNullOrWhiteSpace(activeAccount) &&
+                        string.Equals(flatUser, activeAccount, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return flatToken;
+                    }
+
+                    fallbackToken ??= flatToken;
+                }
+            }
+            catch
+            {
+                // Abaikan file sesi yang tidak valid; token tidak pernah ditulis ke log
+            }
+        }
+
+        return fallbackToken;
+    }
+
+    private static string? ReadTokenField(JsonElement element)
+    {
+        foreach (var key in new[] { "oauth_token", "access_token", "token" })
+        {
+            if (element.TryGetProperty(key, out var val) && val.ValueKind == JsonValueKind.String)
+            {
+                var text = val.GetString();
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    return text;
+                }
+            }
+        }
+
+        return null;
+    }
+
     public void SaveByokApiKey(string apiKey)
     {
         _secretStore.SetSecret(DpapiSecretStore.ByokApiKey, apiKey);

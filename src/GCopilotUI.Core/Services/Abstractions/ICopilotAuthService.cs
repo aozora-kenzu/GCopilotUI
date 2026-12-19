@@ -19,6 +19,14 @@ public interface ICopilotAuthService
     void ClearPat();
     string? GetPat();
 
+    // Login akun OAuth portable aktif dari data/copilot-home (null bila belum login)
+    string? GetPortableOAuthAccount();
+
+    // Token OAuth sesi portable dari file sesi CLI di data/copilot-home bila tersimpan sebagai file
+    // (hosts.json/auth.json/oauth.json). Null bila CLI menyimpan token di keychain OS.
+    // Nilai token tidak pernah ditulis ke log.
+    string? TryReadPortableOAuthToken();
+
     void SaveByokApiKey(string apiKey);
     void ClearByokApiKey();
     string? GetByokApiKey();

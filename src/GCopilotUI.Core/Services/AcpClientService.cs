@@ -160,6 +160,11 @@ public sealed class AcpClientService : IAcpClientService
 
             _logger.Info("ACP", $"Starting Copilot CLI ({settings.TransportMode}): {Path.GetFileName(copilotExecutablePath)} {string.Join(' ', args)}");
 
+            if (settings.TransportMode == AcpTransportMode.Tcp)
+            {
+                EnsurePortIsFree(Math.Clamp(settings.TcpPort, 1024, 65535));
+            }
+
             var proc = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
             if (!proc.Start())
             {
@@ -294,6 +299,13 @@ public sealed class AcpClientService : IAcpClientService
         }
 
         var promptBlocks = BuildPromptContentBlocks(promptText, attachedFiles);
+        if ((promptText ?? string.Empty).TrimStart().StartsWith('/') &&
+            attachedFiles is not null && attachedFiles.Any(static f => !string.IsNullOrWhiteSpace(f)))
+        {
+            const string note = "Slash commands are sent as a single text block; attached files were not included.";
+            _logger.Warning("ACP", note);
+            RawErrorReceived?.Invoke(note);
+        }
         var promptParams = new JsonObject
         {
             ["sessionId"] = sessionId,
@@ -523,44 +535,56 @@ public sealed class AcpClientService : IAcpClientService
                 };
             }
 
-            using (var probeStream = File.OpenRead(filePath))
+            byte[] content;
+            var truncated = false;
+            using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
-                var probeLen = (int)Math.Min(4096, info.Length);
-                var probeBuf = new byte[probeLen];
-                var probeRead = probeStream.Read(probeBuf, 0, probeLen);
-                if (probeBuf.AsSpan(0, probeRead).IndexOf((byte)0) >= 0)
-                {
-                    return new JsonObject
-                    {
-                        ["type"] = "text",
-                        ["text"] = $"[Attached Binary File Skipped: {filePath} ({info.Length} bytes)]"
-                    };
-                }
-            }
-
-            string body;
-            if (info.Length <= MaxAttachedFileBytes)
-            {
-                body = File.ReadAllText(filePath, Encoding.UTF8);
-            }
-            else
-            {
-                using var fs = File.OpenRead(filePath);
                 var buffer = new byte[MaxAttachedFileBytes];
-                var read = fs.Read(buffer, 0, buffer.Length);
-                body = Encoding.UTF8.GetString(buffer, 0, read) + "\n... (file truncated at 128 KB)";
+                var total = 0;
+                int read;
+                while (total < buffer.Length && (read = fs.Read(buffer, total, buffer.Length - total)) > 0)
+                {
+                    total += read;
+                }
+
+                truncated = total == buffer.Length && fs.ReadByte() >= 0;
+                content = buffer.AsSpan(0, total).ToArray();
             }
 
-            var fence = body.Contains("~~~~", StringComparison.Ordinal) ? "~~~~~~" : "~~~~";
+            if (content.AsSpan(0, Math.Min(4096, content.Length)).IndexOf((byte)0) >= 0)
+            {
+                return new JsonObject
+                {
+                    ["type"] = "text",
+                    ["text"] = $"[Attached Binary File Skipped: {filePath} ({info.Length} bytes)]"
+                };
+            }
+
+            var body = Encoding.UTF8.GetString(content);
+            if (truncated)
+            {
+                body += "\n... (file truncated at 128 KB)";
+            }
+
+            var fence = "~~~~";
+            while (body.Contains(fence, StringComparison.Ordinal))
+            {
+                fence += "~~";
+            }
+
             return new JsonObject
             {
                 ["type"] = "text",
                 ["text"] = $"[Attached File: {filePath}]\n{fence}\n{body}\n{fence}"
             };
         }
-        catch
+        catch (Exception ex)
         {
-            return null;
+            return new JsonObject
+            {
+                ["type"] = "text",
+                ["text"] = $"[Attachment could not be read: {filePath} ({ex.GetType().Name})]"
+            };
         }
     }
 
@@ -777,13 +801,13 @@ public sealed class AcpClientService : IAcpClientService
         var kind = (request.ToolCall.Kind ?? string.Empty).Trim().ToLowerInvariant();
         var title = (request.ToolCall.Title ?? string.Empty).Trim();
 
-        // Untuk perintah shell/eksekusi, wajib sertakan InputSummary agar izin 1 perintah tidak membuka semua perintah lain
-        if (kind is "execute" or "shell" or "bash" or "powershell")
+        // Operasi baca saja boleh berbagi izin per judul; semua operasi lain (edit/delete/fetch/dll.) wajib menyertakan InputSummary
+        if (kind is "read" or "search" or "think")
         {
-            return $"{sessionScope}|{kind}|{title}|{request.ToolCall.InputSummary}";
+            return $"{sessionScope}|{kind}|{title}";
         }
 
-        return $"{sessionScope}|{kind}|{title}";
+        return $"{sessionScope}|{kind}|{title}|{request.ToolCall.InputSummary}";
     }
 
     private async Task<AcpPermissionDecision> EvaluatePermissionAsync(
@@ -857,6 +881,21 @@ public sealed class AcpClientService : IAcpClientService
         catch
         {
             // Abaikan error saat stream stderr ditutup
+        }
+    }
+
+    private static void EnsurePortIsFree(int port)
+    {
+        // Cegah tersambung ke proses lain/lama yang sudah memakai port ACP TCP
+        try
+        {
+            var listener = new TcpListener(System.Net.IPAddress.Loopback, port);
+            listener.Start();
+            listener.Stop();
+        }
+        catch (SocketException)
+        {
+            throw new InvalidOperationException($"TCP port {port} is already in use. Choose another ACP port.");
         }
     }
 

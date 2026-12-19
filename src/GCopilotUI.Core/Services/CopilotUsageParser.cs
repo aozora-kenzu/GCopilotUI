@@ -126,7 +126,8 @@ public static partial class CopilotUsageParser
             {
                 LastUpdated = DateTimeOffset.Now,
                 IsByok = false,
-                SourceLabel = "Live GitHub API (gh)",
+                // Label sumber final (beserta akun) ditetapkan CopilotQuotaService sesuai token yang dipakai
+                SourceLabel = "Live GitHub API",
                 RawSummary = json
             };
 
@@ -170,9 +171,17 @@ public static partial class CopilotUsageParser
                         info.CreditsSummary = $"{usedPct.Value:0.#}% used";
                         if (entitlement is > 0 && remaining is >= 0)
                         {
-                            var usedCount = creditsUsed ?? Math.Max(0, entitlement.Value - remaining.Value);
+                            // Turunkan jumlah terpakai dari entitlement - remaining (satu sumber kebenaran);
+                            // credits_used API adalah bilangan bulat terpotong sehingga bisa tidak menjumlah
+                            var usedCount = Math.Max(0, entitlement.Value - remaining.Value);
                             info.SessionTokensSummary =
                                 $"{usedCount:0.#} / {entitlement.Value:0.#} credits used ({remaining.Value:0.#} remaining)";
+                        }
+                        else if (entitlement is > 0 && creditsUsed is >= 0)
+                        {
+                            var remainingCount = Math.Max(0, entitlement.Value - creditsUsed.Value);
+                            info.SessionTokensSummary =
+                                $"{creditsUsed.Value:0.#} / {entitlement.Value:0.#} credits used ({remainingCount:0.#} remaining)";
                         }
                     }
                 }
@@ -296,15 +305,18 @@ public static partial class CopilotUsageParser
             return true;
         }
 
-        if (TryGetDouble(snapshot, "percent_remaining", out var pctRemaining))
+        // Utamakan entitlement + remaining agar persen konsisten dengan ringkasan jumlah
+        // (percent_remaining dan credits_used dari API bisa berbeda pembulatan, mis. 197 + 2 != 200).
+        // Bulatkan ke 4 desimal agar sisa floating point (mis. 14.000000000000002) tidak bocor ke tampilan/test.
+        if (entitlement is > 0 && remaining is >= 0)
         {
-            usedPercent = Math.Clamp(100.0 - pctRemaining, 0, 100);
+            usedPercent = Math.Round(Math.Clamp(((entitlement.Value - remaining.Value) / entitlement.Value) * 100.0, 0, 100), 4);
             return true;
         }
 
-        if (entitlement is > 0 && remaining is >= 0)
+        if (TryGetDouble(snapshot, "percent_remaining", out var pctRemaining))
         {
-            usedPercent = Math.Clamp(((entitlement.Value - remaining.Value) / entitlement.Value) * 100.0, 0, 100);
+            usedPercent = Math.Round(Math.Clamp(100.0 - pctRemaining, 0, 100), 4);
             return true;
         }
 

@@ -169,6 +169,8 @@ public sealed class StartupPreflightServiceTests : IDisposable
         public void SavePat(string token) { }
         public void ClearPat() { }
         public string? GetPat() => null;
+        public string? GetPortableOAuthAccount() => null;
+        public string? TryReadPortableOAuthToken() => null;
         public void SaveByokApiKey(string apiKey) { }
         public void ClearByokApiKey() { }
         public string? GetByokApiKey() => null;

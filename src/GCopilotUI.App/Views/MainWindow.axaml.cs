@@ -286,7 +286,15 @@ public partial class MainWindow : Window
             return;
         }
 
-        SaveCurrentWindowState();
+        try
+        {
+            SaveCurrentWindowState();
+        }
+        catch
+        {
+            // Gagal menyimpan state window tidak boleh mencegah aplikasi menutup
+        }
+
         _desktopNotifications?.Dispose();
         e.Cancel = true;
         _isShuttingDown = true;
@@ -297,7 +305,8 @@ public partial class MainWindow : Window
         }
         catch
         {
-            // Lanjutkan penutupan window meski proses anak melebihi timeout
+            // Timeout: pastikan proses anak Copilot CLI tidak tertinggal
+            try { _vm.KillEngineImmediate(); } catch { }
         }
 
         Close();

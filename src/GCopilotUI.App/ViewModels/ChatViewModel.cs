@@ -42,7 +42,14 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 
     private bool _isCapturingSilentUsage;
     private readonly StringBuilder _silentUsageBuffer = new();
+
+    // State penyaring peringatan sistem CLI di awal balasan (lihat CliWarningFilter)
+    private string _initialChunkBuffer = string.Empty;
+    private bool _initialChunkDecided;
+    private bool _connectorWarningToastShown;
     private DateTimeOffset _lastRealtimeQuotaFetchUtc = DateTimeOffset.MinValue;
+    // True bila UsageInfo saat ini berasal dari Live GitHub API (jangan ditimpa hasil /usage CLI yang hanya berisi token)
+    private bool _hasLiveQuota;
     private DispatcherTimer? _turnElapsedTimer;
     private readonly Stopwatch _turnStopwatch = new();
 
@@ -239,6 +246,8 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         ApplyApprovalPolicyUi(settings.ApprovalPolicy);
         UsageInfo = CopilotUsageParser.Parse(null, settings.PreferredAuthMode);
         UsageBadgeText = UsageInfo.IsByok ? "BYOK" : "Usage";
+        _hasLiveQuota = false;
+        _lastRealtimeQuotaFetchUtc = DateTimeOffset.MinValue;
 
         RefreshActiveProjectMetadata();
         RefreshSessionList();
@@ -803,36 +812,52 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
                     : "Usage";
     }
 
+    // Hasil /usage CLI hanya ditampilkan bila belum ada data kuota live, atau bila memuat persentase kredit
+    private void ApplyCliUsageInfo(CopilotUsageInfo parsed)
+    {
+        if (_hasLiveQuota && !parsed.CreditsPercentUsed.HasValue && !parsed.IsUnlimitedCredits && !parsed.IsByok)
+        {
+            return;
+        }
+
+        _hasLiveQuota = false;
+        ApplyUsageInfo(parsed);
+    }
+
     public async Task<bool> TryRefreshRealtimeQuotaSilentAsync(bool force = false)
     {
         var settings = _getSettings();
         if (settings.PreferredAuthMode == AuthMode.ByokProvider && settings.Byok.Enabled)
         {
+            _hasLiveQuota = false;
             ApplyUsageInfo(CopilotUsageParser.Parse(null, AuthMode.ByokProvider));
             return true;
         }
 
+        // Throttle / refresh sedang berjalan bukan kegagalan: data live yang sudah tampil tetap valid
         if (!force && (DateTimeOffset.UtcNow - _lastRealtimeQuotaFetchUtc) < TimeSpan.FromSeconds(20))
         {
-            return false;
+            return _hasLiveQuota;
         }
 
         if (IsRefreshingUsage)
         {
-            return false;
+            return _hasLiveQuota;
         }
 
         IsRefreshingUsage = true;
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(12));
         try
         {
-            var info = await _quotaService.TryFetchRealtimeQuotaAsync(cts.Token).ConfigureAwait(true);
+            var info = await _quotaService.TryFetchRealtimeQuotaAsync(settings, cts.Token).ConfigureAwait(true);
             if (info is null)
             {
-                return false;
+                // Gagal sesaat: pertahankan tampilan live sebelumnya, jangan jatuh ke /usage
+                return _hasLiveQuota;
             }
 
             _lastRealtimeQuotaFetchUtc = DateTimeOffset.UtcNow;
+            _hasLiveQuota = true;
             ApplyUsageInfo(info);
             return true;
         }
@@ -850,12 +875,25 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         IsUsagePopoverOpen = next;
         if (next)
         {
-            _ = TryRefreshRealtimeQuotaSilentAsync(force: false);
+            _ = RefreshUsageFromPopoverAsync();
+        }
+    }
+
+    // Saat popover dibuka: coba API realtime dulu; bila token tidak cocok dengan akun aktif
+    // (mis. akun gh berbeda), lanjutkan ke /usage agar angka yang tampil milik akun CLI aktif.
+    private async Task RefreshUsageFromPopoverAsync()
+    {
+        var liveOk = await TryRefreshRealtimeQuotaSilentAsync(force: false).ConfigureAwait(true);
+        if (!liveOk && !IsGenerating)
+        {
+            await RefreshUsageCoreAsync(skipRealtime: true, silentBusy: true).ConfigureAwait(true);
         }
     }
 
     [RelayCommand]
-    private async Task RefreshUsageAsync()
+    private Task RefreshUsageAsync() => RefreshUsageCoreAsync(skipRealtime: false);
+
+    private async Task RefreshUsageCoreAsync(bool skipRealtime, bool silentBusy = false)
     {
         if (IsRefreshingUsage)
         {
@@ -869,17 +907,24 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // Prioritas 1: Live GitHub API via gh auth token (cepat, zero-quota, jalan walau ACP sibuk/idle)
-        var liveOk = await TryRefreshRealtimeQuotaSilentAsync(force: true).ConfigureAwait(true);
-        if (liveOk)
+        // Prioritas 1: Live GitHub API memakai token akun aktif (PAT/OAuth/gh yang cocok)
+        if (!skipRealtime)
         {
-            return;
+            var liveOk = await TryRefreshRealtimeQuotaSilentAsync(force: true).ConfigureAwait(true);
+            if (liveOk)
+            {
+                return;
+            }
         }
 
         // Prioritas 2: Fallback ke slash command /usage lewat ACP
         if (IsGenerating)
         {
-            _showToast("Busy", "Wait for the current response before querying /usage via CLI.", ToastKind.Warning);
+            if (!silentBusy)
+            {
+                _showToast("Busy", "Wait for the current response before querying /usage via CLI.", ToastKind.Warning);
+            }
+
             return;
         }
 
@@ -902,6 +947,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
                 var mcpServers = _mcpConfigService.LoadServers();
                 var acpSession = await _acpClient.NewSessionAsync(workspace, mcpServers, usageCts.Token).ConfigureAwait(true);
                 _currentSession.AcpSessionId = acpSession.SessionId;
+                _connectorWarningToastShown = false;
             }
 
             _silentUsageBuffer.Clear();
@@ -914,12 +960,15 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
                 usageCts.Token).ConfigureAwait(true);
 
             var parsed = CopilotUsageParser.Parse(_silentUsageBuffer.ToString(), settings.PreferredAuthMode);
-            ApplyUsageInfo(parsed);
+            ApplyCliUsageInfo(parsed);
         }
         catch (Exception ex)
         {
             _logger.Warning("Usage", $"Could not refresh Copilot usage: {ex.Message}");
-            _showToast("Usage Refresh", "Unable to query /usage right now. Check Live Logs.", ToastKind.Warning);
+            if (!silentBusy)
+            {
+                _showToast("Usage Refresh", "Unable to query /usage right now. Check Live Logs.", ToastKind.Warning);
+            }
         }
         finally
         {
@@ -1144,6 +1193,8 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
             IsStreaming = true
         };
         _activeAssistantMessage = assistantMsg;
+        _initialChunkBuffer = string.Empty;
+        _initialChunkDecided = false;
         Messages.Add(assistantMsg);
         OnPropertyChanged(nameof(HasMessages));
         ScrollToBottomRequested?.Invoke();
@@ -1188,6 +1239,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
                 var mcpServers = _mcpConfigService.LoadServers();
                 var acpSession = await _acpClient.NewSessionAsync(workspace, mcpServers, turnToken).ConfigureAwait(true);
                 _currentSession.AcpSessionId = acpSession.SessionId;
+                _connectorWarningToastShown = false;
 
                 foreach (var model in acpSession.AvailableModels)
                 {
@@ -1215,7 +1267,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
             else if (text.StartsWith("/usage", StringComparison.OrdinalIgnoreCase))
             {
                 var parsed = CopilotUsageParser.Parse(assistantMsg.Content, settings.PreferredAuthMode);
-                ApplyUsageInfo(parsed);
+                ApplyCliUsageInfo(parsed);
             }
 
             if (!result.WasCancelled)
@@ -1353,9 +1405,35 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
             switch (update.Kind)
             {
                 case AcpSessionUpdateKind.AgentMessageChunk:
-                    target.AppendAssistantText(update.TextDelta);
+                {
+                    // Peringatan sistem CLI (mis. connector MCP gagal dimuat saat login PAT)
+                    // bukan isi balasan: saring dari teks, catat ke log, toast sekali per sesi
+                    var filteredDelta = CliWarningFilter.FilterInitialChunk(
+                        ref _initialChunkBuffer,
+                        ref _initialChunkDecided,
+                        update.TextDelta,
+                        out var warningStripped);
+                    if (warningStripped)
+                    {
+                        _logger.Warning("MCP", "Copilot CLI could not load GitHub-hosted MCP connectors; local and self-hosted MCP servers remain available.");
+                        if (!_connectorWarningToastShown)
+                        {
+                            _connectorWarningToastShown = true;
+                            _showToast(
+                                "MCP Connectors",
+                                "GitHub-hosted MCP connectors could not be loaded with this sign-in. Local MCP servers remain available.",
+                                ToastKind.Warning);
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(filteredDelta))
+                    {
+                        target.AppendAssistantText(filteredDelta);
+                    }
+
                     ScrollToBottomRequested?.Invoke();
                     break;
+                }
 
                 case AcpSessionUpdateKind.AgentThoughtChunk:
                     target.Thinking += update.TextDelta;

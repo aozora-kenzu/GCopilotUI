@@ -19,6 +19,19 @@ public sealed class SingleInstanceGuard : IDisposable
         ActivationEventName = activationEventName;
         _mutex = mutex;
         _ownsMutex = ownsMutex;
+
+        // Buat event aktivasi lebih awal agar sinyal instance kedua tidak hilang sebelum listener dimulai
+        if (ownsMutex)
+        {
+            try
+            {
+                _activationEvent = new EventWaitHandle(false, EventResetMode.AutoReset, activationEventName);
+            }
+            catch
+            {
+                _activationEvent = null;
+            }
+        }
     }
 
     public string MutexName { get; }
@@ -69,7 +82,6 @@ public sealed class SingleInstanceGuard : IDisposable
 
         return new SingleInstanceGuard(mutexName, activationEventName, mutex, owns);
     }
-
     // Memberi sinyal kepada instance utama yang sedang berjalan agar jendelanya difokuskan ke depan
     public bool SignalExistingInstance()
     {
@@ -100,7 +112,7 @@ public sealed class SingleInstanceGuard : IDisposable
             return;
         }
 
-        _activationEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivationEventName);
+        _activationEvent ??= new EventWaitHandle(false, EventResetMode.AutoReset, ActivationEventName);
         _stopListenerEvent = new ManualResetEventSlim(false);
 
         _listenerThread = new Thread(() =>

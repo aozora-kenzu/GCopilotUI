@@ -145,7 +145,11 @@ public sealed partial class GitHubUpdateService
                 await netStream.CopyToAsync(fileStream, cancellationToken).ConfigureAwait(false);
             }
 
-            if (!string.IsNullOrWhiteSpace(release.ChecksumDownloadUrl))
+            if (string.IsNullOrWhiteSpace(release.ChecksumDownloadUrl))
+            {
+                throw new InvalidOperationException("Release does not publish a .exe.sha256 checksum asset; refusing unverified update.");
+            }
+
             {
                 progress?.Report("Verifying SHA-256 checksum...");
                 var checksumRaw = await _httpClient.GetStringAsync(release.ChecksumDownloadUrl, cancellationToken).ConfigureAwait(false);
@@ -182,13 +186,14 @@ public sealed partial class GitHubUpdateService
     {
         var sb = new StringBuilder();
         sb.Append("@echo off\r\n");
+        sb.Append("chcp 65001 >nul\r\n");
         sb.Append("setlocal\r\n");
         sb.Append($"set \"TARGET_PID={currentPid}\"\r\n");
         sb.Append($"set \"CUR_EXE={currentExePath}\"\r\n");
         sb.Append($"set \"NEW_EXE={stagedExePath}\"\r\n");
         sb.Append("set \"BAK_EXE=%CUR_EXE%.bak\"\r\n");
         sb.Append("for /L %%i in (1,1,30) do (\r\n");
-        sb.Append("  tasklist /FI \"PID eq %TARGET_PID%\" 2>nul | find \"%TARGET_PID%\" >nul\r\n");
+        sb.Append("  tasklist /FI \"PID eq %TARGET_PID%\" /NH /FO CSV 2>nul | find \",\"\"%TARGET_PID%\"\",\" >nul\r\n");
         sb.Append("  if errorlevel 1 goto backup_exe\r\n");
         sb.Append("  ping -n 2 127.0.0.1 >nul\r\n");
         sb.Append(")\r\n");
@@ -230,7 +235,7 @@ public sealed partial class GitHubUpdateService
         Directory.CreateDirectory(updatesDir);
         var scriptPath = Path.Combine(updatesDir, "apply-update.cmd");
         var scriptContent = BuildSelfReplaceScript(currentPid, currentExePath, stagedExePath);
-        File.WriteAllText(scriptPath, scriptContent, Encoding.ASCII);
+        File.WriteAllText(scriptPath, scriptContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
         Process.Start(new ProcessStartInfo
         {
@@ -244,17 +249,27 @@ public sealed partial class GitHubUpdateService
 
     internal static bool IsNewerVersion(string currentRaw, string latestRaw)
     {
-        var currentClean = currentRaw.TrimStart('v', 'V').Split('-')[0];
-        var latestClean = latestRaw.TrimStart('v', 'V').Split('-')[0];
+        var currentParts = currentRaw.TrimStart('v', 'V').Split('-', 2);
+        var latestParts = latestRaw.TrimStart('v', 'V').Split('-', 2);
 
-        if (Version.TryParse(currentClean, out var currentVer) &&
-            Version.TryParse(latestClean, out var latestVer))
+        if (Version.TryParse(currentParts[0], out var currentVer) &&
+            Version.TryParse(latestParts[0], out var latestVer))
         {
-            return latestVer > currentVer;
+            var cmp = Normalize(latestVer).CompareTo(Normalize(currentVer));
+            if (cmp != 0)
+            {
+                return cmp > 0;
+            }
+
+            // Versi numerik sama: rilis stabil lebih baru daripada pre-release
+            return currentParts.Length > 1 && latestParts.Length == 1;
         }
 
         return false;
     }
+
+    private static Version Normalize(Version v) =>
+        new(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
 
     private static HttpClient CreateDefaultHttpClient()
     {

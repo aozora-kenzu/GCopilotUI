@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-20
+Code-review hardening, stable credit usage display, and secret-store safety.
+
+### Security
+- `DpapiSecretStore` no longer overwrites `secrets.dat` with an empty map when the file is locked or corrupted; writes now fail loudly (reads retry transient I/O errors) so other stored secrets are never lost.
+- Self-update (`GitHubUpdateService`) now refuses to install when the release has no `.exe.sha256` asset instead of applying an unverified executable.
+- Markdown export now masks session title, tool titles, workspace, model, and attachment names with `SecretMasker`.
+- ACP TCP mode verifies the port is free before launching `copilot`, so the UI cannot attach to a stale or foreign process.
+- Session-wide tool approvals ("Allow for session") now include the tool input for every non-read kind (edit, delete, fetch, ...), not only shell commands.
+
+### Fixed
+- The credits/usage popover no longer falls back to the CLI `/usage` token summary (and loses percent and `used / total`) when the live refresh is throttled, already running, or fails transiently; manual `/usage` output only replaces live data when it carries a credit percentage.
+- `SecretMasker` no longer redacts ordinary prose such as "basic usage" (Bearer/Basic tokens must be at least 20 characters), which previously corrupted saved chat history.
+- Session files with IDs that sanitize to the same file name (for example `a/b` and `a_b`) no longer overwrite each other.
+- `apply-update.cmd` is written as UTF-8 with `chcp 65001`, so **Update & Restart** works from folders with non-ASCII paths; the PID wait loop now matches the exact PID.
+- The window no longer risks crashing on close when saving window state fails, and the Copilot CLI child process is killed if shutdown exceeds its timeout.
+- Attachments that cannot be read now produce an explicit placeholder block (locked files are read with shared access), slash commands warn that attachments are not sent, and attachment fences can no longer collide with file content.
+- Portable `copilot.exe` can be updated while running (old binary is renamed to `.old` with rollback on failure).
+- Single-instance activation signal is no longer lost before the listener starts; `IsNewerVersion` treats `1.2` and `1.2.0` as equal and ranks stable above pre-release; log file I/O no longer blocks log readers.
+
+### Fixed (quota)
+- Realtime Copilot quota now follows the account that is actually active in GCopilotUI instead of always using the `gh` CLI account: PAT mode queries `copilot_internal/user` with the stored Fine-Grained PAT, OAuth mode uses the portable session token from `data/copilot-home` when available, and the `gh` token is only used after verifying the `gh` login matches the active OAuth account (otherwise the usage popover falls back to the CLI `/usage` of the active account). The usage footer now names the account (for example `Live GitHub API (PAT: <login>)`).
+- Quota numbers are now derived from a single source (`entitlement - remaining`) so the percent and the "used / total (remaining)" summary always agree; previously the integer `credits_used` field could contradict the remaining count (for example `197 / 200 credits used (2 remaining)` at 98.8%).
+- The Copilot CLI system warning "Connected Connectors could not be loaded" (shown with PAT sign-in, which cannot load GitHub-hosted MCP connectors) is no longer glued into the assistant reply text; it is filtered from the message, written to Live Logs, and surfaced once per session as an in-app toast.
+
 ## [1.0.7] - 2026-12-19
 Single-instance mutex, smooth animations, About modal, and safe rollback.
 

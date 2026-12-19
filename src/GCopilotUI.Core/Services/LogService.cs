@@ -11,6 +11,7 @@ public sealed class LogService
 
     private readonly PortableStorageService _storage;
     private readonly object _syncRoot = new();
+    private readonly object _fileLock = new();
     private readonly LinkedList<LogEntry> _entries = new();
 
     public LogService(PortableStorageService storage)
@@ -39,7 +40,11 @@ public sealed class LogService
             {
                 _entries.RemoveFirst();
             }
+        }
 
+        // I/O file di lock terpisah agar pembacaan entri oleh UI tidak terblokir disk
+        lock (_fileLock)
+        {
             AppendToDailyFile(entry);
         }
 

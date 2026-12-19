@@ -317,7 +317,33 @@ public sealed partial class CopilotBinaryService : ICopilotBinaryService
                 File.Copy(archivePath, stagedExe, overwrite: true);
             }
 
-            File.Move(stagedExe, targetExe, overwrite: true);
+            // Biner yang sedang berjalan tidak bisa ditimpa, tetapi bisa di-rename; pindahkan dulu lalu pasang yang baru
+            var oldExe = targetExe + ".old";
+            var movedOld = false;
+            if (File.Exists(targetExe))
+            {
+                File.Move(targetExe, oldExe, overwrite: true);
+                movedOld = true;
+            }
+
+            try
+            {
+                File.Move(stagedExe, targetExe, overwrite: true);
+            }
+            catch
+            {
+                if (movedOld && !File.Exists(targetExe))
+                {
+                    File.Move(oldExe, targetExe, overwrite: true);
+                }
+
+                throw;
+            }
+
+            if (movedOld)
+            {
+                try { File.Delete(oldExe); } catch { /* masih dipakai proses lama; dibersihkan pada instalasi berikutnya */ }
+            }
 
             progress?.Report(new BinaryDownloadProgress("Verifying installed binary...", 97, 0, null));
             var versionCheck = await RunQuickCommandAsync(targetExe, "--version", cancellationToken).ConfigureAwait(false);

@@ -32,7 +32,7 @@ public sealed class DpapiSecretStore : ISecretStore
 
         lock (_syncRoot)
         {
-            var map = ReadEncryptedMap();
+            var map = ReadEncryptedMapLenient();
             if (!map.TryGetValue(key, out var protectedBase64) || string.IsNullOrWhiteSpace(protectedBase64))
             {
                 return null;
@@ -78,7 +78,7 @@ public sealed class DpapiSecretStore : ISecretStore
 
         lock (_syncRoot)
         {
-            var map = ReadEncryptedMap();
+            var map = ReadEncryptedMapStrict();
             var rawBytes = Encoding.UTF8.GetBytes(trimmed);
             try
             {
@@ -104,7 +104,7 @@ public sealed class DpapiSecretStore : ISecretStore
         lock (_syncRoot)
         {
             var existing = GetSecret(key);
-            var map = ReadEncryptedMap();
+            var map = ReadEncryptedMapStrict();
             if (map.Remove(key))
             {
                 WriteEncryptedMap(map);
@@ -120,8 +120,8 @@ public sealed class DpapiSecretStore : ISecretStore
     {
         try
         {
-            var map = ReadEncryptedMap();
-            foreach (var key in map.Keys)
+            var map = ReadEncryptedMapLenient();
+            foreach (var key in map.Keys.ToList())
             {
                 _ = GetSecret(key);
             }
@@ -132,7 +132,21 @@ public sealed class DpapiSecretStore : ISecretStore
         }
     }
 
-    private Dictionary<string, string> ReadEncryptedMap()
+    // Untuk pembacaan: kegagalan baca dianggap "tidak ada secret"
+    private Dictionary<string, string> ReadEncryptedMapLenient()
+    {
+        try
+        {
+            return ReadEncryptedMapStrict();
+        }
+        catch
+        {
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+    }
+
+    // Untuk penulisan: gagal baca/parse WAJIB melempar exception agar secret lain tidak tertimpa map kosong
+    private Dictionary<string, string> ReadEncryptedMapStrict()
     {
         _storage.EnsureDirectories();
         if (!File.Exists(_storage.SecretsFilePath))
@@ -140,17 +154,30 @@ public sealed class DpapiSecretStore : ISecretStore
             return new Dictionary<string, string>(StringComparer.Ordinal);
         }
 
-        try
+        const int maxAttempts = 4;
+        for (var attempt = 1; ; attempt++)
         {
-            var json = File.ReadAllText(_storage.SecretsFilePath, Encoding.UTF8);
-            var parsed = JsonSerializer.Deserialize<Dictionary<string, string>>(json, JsonOptions);
-            return parsed is null
-                ? new Dictionary<string, string>(StringComparer.Ordinal)
-                : new Dictionary<string, string>(parsed, StringComparer.Ordinal);
-        }
-        catch
-        {
-            return new Dictionary<string, string>(StringComparer.Ordinal);
+            try
+            {
+                var json = File.ReadAllText(_storage.SecretsFilePath, Encoding.UTF8);
+                if (string.IsNullOrWhiteSpace(json))
+                {
+                    return new Dictionary<string, string>(StringComparer.Ordinal);
+                }
+
+                var parsed = JsonSerializer.Deserialize<Dictionary<string, string>>(json, JsonOptions);
+                return parsed is null
+                    ? new Dictionary<string, string>(StringComparer.Ordinal)
+                    : new Dictionary<string, string>(parsed, StringComparer.Ordinal);
+            }
+            catch (IOException) when (attempt < maxAttempts)
+            {
+                Thread.Sleep(50 * attempt);
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidOperationException("secrets.dat is unreadable or corrupted; refusing to overwrite it.", ex);
+            }
         }
     }
 
